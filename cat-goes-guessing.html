@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Cat Goes Guessing</title>
+<meta name="claude:search" content="A daily fish guessing game based on Cat Goes Fishing, in the style of Metazooa. The player types a fish, and a white cat sails its wooden boat to that fish's region and casts. If the region is wrong the cat shakes its head and returns to shore. If it is right the boat stays, and later guesses narrow down depth and size. Has a daily fish, free fishing, hints, a fish log, a stats card for the catch, calm music and win streaks. Like Wordle for fish.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fira+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#35332a;--gold:#fdf46a;--red:#c4501c;--rock:#202127;--cream:#fbf9b8;--big:"Lilita One",Impact,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--rock)}
+body{margin:0;background:var(--rock);color:#fff;font:500 17px/1.45 "Fira Sans Condensed","Arial Narrow",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:5px;min-height:44px;padding:8px 16px;background:var(--cream);color:var(--ink);font-weight:700;box-shadow:0 0 0 2px #c9c37a,0 4px 0 #0002}
+button:active{transform:translateY(2px)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{background:#cfeeff;color:var(--ink);position:relative;z-index:5}
+.in{max-width:1240px;margin:auto;padding-inline:16px}
+header .in{padding-block:14px 14px;display:grid;gap:10px}
+.top{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.05;font-weight:400;font-family:var(--big);margin:0 auto 0 0}
+.modes{display:flex;background:#fff9;border-radius:6px;padding:3px}
+.modes button{background:none;box-shadow:none;border-radius:4px;min-height:44px;padding:6px 14px}
+.modes [aria-pressed=true]{background:var(--ink);color:#fff}
+form{display:flex;flex-wrap:wrap;gap:8px;position:relative}
+.box{flex:1 1 230px;position:relative}
+#guess{width:100%;height:48px;border:3px solid var(--ink);border-radius:5px;padding:4px 14px;background:#fff;font-size:18px}
+#guess::placeholder{color:#5b7084}
+#cast{background:var(--red);color:#fff;box-shadow:0 0 0 2px #8f370f,0 4px 0 #0002;min-width:96px;font-size:18px}
+#list{position:absolute;inset:52px 0 auto;margin:0;padding:6px;list-style:none;background:var(--cream);border-radius:5px;box-shadow:0 8px 24px #0006;max-height:310px;overflow:auto;z-index:9}
+#list:empty{display:none}
+#list li{display:flex;gap:10px;align-items:center;padding:3px 10px;min-height:46px;border-radius:4px;cursor:pointer;font-weight:700}
+#list li[aria-selected=true]{background:#e6e08a}
+.line{display:flex;flex-wrap:wrap;gap:2px 20px;justify-content:space-between}.next{margin:0}.next b{font:400 19px/1 var(--big);font-variant-numeric:tabular-nums;display:inline-block;min-width:4.6em}#say{flex:1 1 260px;margin:0;min-height:1.45em;font-weight:700}
+.stage{position:relative;background:#253a5a}
+#sea{overflow-x:auto;overflow-y:hidden;scrollbar-color:#fff8 #0003;cursor:grab;touch-action:pan-x pan-y}
+#sea.drag{cursor:grabbing;user-select:none}
+#map{display:block;height:clamp(440px,calc(100dvh - 215px),760px);width:auto;aspect-ratio:3200/1210}
+.whole #map{width:100%;height:auto}
+#zoom{position:absolute;right:14px;top:12px;min-height:44px}
+#left{position:absolute;left:14px;top:12px;margin:0;background:var(--ink);color:var(--cream);border-radius:5px;padding:9px 14px;font-family:var(--big);font-size:18px;pointer-events:none}
+text{font-family:"Lilita One",Impact,sans-serif}
+.rn{font-size:31px;fill:#fbf9b8;text-anchor:middle;paint-order:stroke;stroke:#15202f;stroke-width:7px;stroke-linejoin:round}
+.fog{fill:#05080e;opacity:0;transition:opacity .6s}.fog.on{opacity:.45}
+.ln{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;opacity:.75}
+.ln.hit{stroke:var(--gold);stroke-width:7;opacity:1}
+.new{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pop{opacity:0;animation:pop .35s forwards}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.sp{cursor:pointer}.sp .nm{opacity:0}.sp:hover .nm,.sp:focus .nm,.sp.last .nm{opacity:1}
+.sp:focus{outline:none}
+.nm{font-size:28px;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#15202f;stroke-width:8px;stroke-linejoin:round}
+#rod{transform-box:view-box;transform-origin:822px 92px}
+.casting #rod{animation:cast .75s ease-in-out}
+@keyframes cast{0%{transform:none}40%{transform:rotate(-78deg)}68%{transform:rotate(18deg)}100%{transform:none}}
+#hull{animation:bob 4s ease-in-out infinite}
+.e1,.e2,.wake{display:none}.sad .e0,.joy .e0{display:none}.sad .e1,.joy .e2{display:inline}
+.moving .wake{display:inline}.wake path{animation:wake .5s linear infinite}@keyframes wake{to{transform:translateX(-16px)}}
+#puss{transform-box:fill-box;transform-origin:50% 100%}.sad #puss{animation:nope .35s ease-in-out 3}.joy #puss{animation:hop .4s ease-out 3}
+@keyframes nope{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}@keyframes hop{50%{transform:translateY(-14px)}}
+#bub text{font-size:30px;fill:#35332a}#bub path{fill:#fff;stroke:#35332a;stroke-width:4;stroke-linejoin:round}
+.link{fill:none;stroke:#fff;stroke-width:2.5;opacity:.5}.link.hit{stroke:var(--gold);stroke-width:7;opacity:1}
+#win{width:min(560px,calc(100vw - 24px));text-align:center;overflow:auto}#win[open]{animation:pop .35s ease-out}
+.shine{background:radial-gradient(circle,#8fb7d8,#3b5c82 60%,#253a5a);padding:18px}.shine svg{width:min(300px,80%);height:auto;animation:sway 2.4s ease-in-out infinite}@keyframes sway{50%{transform:translateY(-8px) rotate(-3deg)}}
+.wb{padding:18px 20px 22px}.wb h2{font-size:40px}.wb>p{margin:6px 0}.wb .acts{justify-content:center}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:14px 0}dl div{background:#fffde0;border-radius:4px;padding:8px 10px;color:var(--ink)}dt{font-size:15px}dd{margin:0;font:400 21px/1.2 var(--big)}
+@keyframes bob{50%{transform:translateY(5px)}}
+main{padding-block:22px 48px;display:grid;gap:22px}
+h2{font:400 27px/1.1 var(--big);margin:0}
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px;align-items:start}
+.grp{background:#34363e;border-radius:5px;padding:14px 16px}
+.grp.near{background:#34587c}.grp.hit{background:var(--cream);color:var(--ink)}
+.grp h3{margin:0;font:400 22px/1.15 var(--big)}.grp p{margin:2px 0 8px;font-size:15px}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-top:2px solid #ffffff2b}
+.hit .row{border-color:#17304a26}
+.row b{display:block;font-size:17px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.tags span{font-size:14px;line-height:1.2;border-radius:4px;padding:4px 9px;background:#0003}
+.hit .tags span{background:#17304a1f}
+.tags .y{background:#3f7d35!important;color:#fff}.tags .n{text-decoration:line-through}
+.fi{display:block;overflow:visible;flex:none}
+#end{background:linear-gradient(#5580a6,#2b4566);border-radius:5px;padding:22px;display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:20px;align-items:center}
+#end[hidden]{display:none}#end svg{width:100%;height:auto}#end h2{font-size:36px}#end p{margin:6px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.stats{display:flex;flex-wrap:wrap;gap:4px 22px;font-weight:700}
+.how{margin:0;max-width:68ch}
+footer{font-size:16px;color:#c9cad2;max-width:75ch}footer a{color:#fff}
+dialog{border:0;border-radius:6px;padding:0;width:min(860px,calc(100vw - 24px));max-height:88dvh;color:var(--ink);background:#fbf9b8}
+dialog::backdrop{background:#071a33b0}
+.dh{position:sticky;top:0;background:#fbf9b8;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;z-index:2}
+.db{padding:0 18px 22px}.db h3{margin:18px 0 6px;font-size:19px}.db p,.db li{max-width:66ch}
+.fishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
+.fishes button{display:flex;align-items:center;gap:8px;padding:5px 10px;text-align:left;line-height:1.15;background:#fffde0}
+.fishes button.used{opacity:.45}
+@media(max-width:560px){#zoom{top:auto;bottom:22px}#end{grid-template-columns:1fr;text-align:left}#end svg{max-width:200px}#map{height:clamp(400px,58dvh,560px)}.modes{order:3;flex:1 1 100%}.modes button{flex:1}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}#hull{animation:none}}
+</style></head><body>
+<header><div class="in">
+  <div class="top"><h1>Cat Goes Guessing</h1>
+    <div class="modes"><button type="button" id="mDaily" aria-pressed="true">Daily fish</button><button type="button" id="mFree" aria-pressed="false">Free fishing</button></div>
+    <button type="button" id="sound" aria-pressed="true">Music on</button><button type="button" id="openLog">Fish log</button><button type="button" id="openHow">How to play</button></div>
+  <form id="f"><div class="box"><input id="guess" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a fish, like Cowfish" role="combobox" aria-label="Guess a fish" aria-expanded="false" aria-controls="list" aria-autocomplete="list"><ul id="list" role="listbox" aria-label="Matching fish"></ul></div>
+    <button id="cast">Cast</button><button type="button" id="hint">Hint (costs 3)</button><button type="button" id="give">Give up</button></form>
+  <div class="line"><p id="say" role="status"></p><p class="next">Next daily fish in <b data-next>--:--:--</b></p></div>
+</div></header>
+<div class="stage" id="stage"><div id="sea" tabindex="0" aria-label="Map of the ocean, scrolls sideways"><svg id="map" viewBox="0 -90 3200 1210" role="group" aria-label="The ocean, with a fishing line to every guess"></svg></div>
+  <p id="left"></p><button type="button" id="zoom" aria-pressed="false">Whole ocean</button></div>
+<main class="in">
+  <section id="end" hidden aria-live="polite"></section>
+  <section id="caught"></section>
+  <footer>A fan-made game. Cat Goes Fishing belongs to Cat5Games. Every picture here is our own drawing in the style of the game, not the game's artwork, and the music is an original tune. Fish locations and values come from the <a href="https://cat-goes-fishing.fandom.com/wiki/Fish">Cat Goes Fishing wiki</a> and this <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2166424487">Steam community guide</a>. Fish that roam are listed at one usual spot.</footer>
+</main>
+<dialog id="how"><div class="dh"><h2>How to play</h2><button type="button" data-x>Close</button></div><div class="db">
+  <p>A mystery fish is hiding somewhere in the ocean. Every trip starts at the shore, and you have 20 casts to name the fish.</p>
+  <p>When you guess, the cat sails to that fish's home and casts there.</p>
+  <p><b>Wrong region:</b> the cat shakes its head and sails back to the start. That region goes dark.</p>
+  <p><b>Right region:</b> the boat stays there, and the line turns gold. From then on you also learn if a guess has the right <b>depth</b>, and then the right <b>size</b>.</p>
+  <p>A hint costs 3 casts. Before you've found the region, it rules out half of the wrong ones. After that, it tells you the depth, then the size.</p>
+  <p>You can type your next guess while the boat is still moving. Drag the map to look around, and open the fish log to see who lives where.</p>
+  <p>The daily fish changes every day at 12 am on your clock, and the timer at the top counts down to it. Free fishing gives you a new fish whenever you like. Your streak is kept in this browser.</p></div></dialog>
+<dialog id="win" aria-label="Result"></dialog>
+<dialog id="log"><div class="dh"><h2>Fish log</h2><button type="button" data-x>Close</button></div><div class="db" id="logb"></div></dialog>
+<script>
+/* One fish per line:
+   name;size;depth;length,height;tail;dorsal fin;eye;pattern;extras;body;fins;accent;value in dollars;rarity;note
+   size S M L H. depth s surface, m mid-water, d deep, c cave.
+   Locations follow the Cat Goes Fishing wiki and Steam community guides.
+   The look codes are explained at the top of art.js. */
+const FISH_SRC = {
+shore: `
+Cuddlefish;S;s;50,46;F;v;9d;-;C;#93b4e0;#6f9fd6;#fff;50;Common;The first fish most cats ever catch.
+Swooper;S;s;50,44;f;t;8o;-;C;#b3a4d3;#a77fbd;#fff;200;Common;Darts around the shallows by day.
+Roundfin;S;s;44,42;F;n;8s;-;C;#959fd3;#8181b8;#fff;400;Common;Swims in circles just past the shore.
+Ember;S;m;50,44;f;r;7o;m;-;#d3802a;#3b3430;#a84f0c;5500;Exotic;Little orange fish with burnt fin tips.
+Snobfish;S;m;48,50;F;t;6o;-;C;#c0b2da;#a99bc9;#fff;50;Common;Looks sad and turns up almost everywhere. Good live bait.
+Mustardfish;M;s;76,36;f;l;6o;i;J;#dfe57d;#b1bd66;#a9b86a;450;;Common, and a favourite bait for bigger fish.
+Cowfish;L;m;74,38;r;r;5o;d;J;#efb06c;#d38f4e;#c98645;2500;Common;Big, slow and easy to hook.
+Brimble;L;d;78,46;f;n;5m;s;C;#ec8557;#cc5b40;#d0663f;18500;Exotic;Hugs the slope near the shore.
+Cavin;M;d;74,34;f;k;6o;-;t;#cbd42f;#629700;#a7b81d;60000;Exotic;Groups follow the seafloor out from the shore.`,
+shorecave: `
+Yang;S;c;62,26;w;v;6a;-;C;#5d6362;#d5e2e0;#fff;64000;Exotic;Bring it together with Yin.
+Bombat;S;c;48,48;r;r;7o;-;J;#259aa6;#8d3c78;#e85aa8;100;Exotic;Explosive. A Cave Shark can't resist one.
+Snoutfish;M;c;58,36;r;l;5s;d;Pk;#6f8fdf;#8fb0ea;#efe25a;24500;Exotic;Cleans the mouths of larger fish.
+Stankfin;L;c;74,44;f;k;4s;zm;j;#8f9a2c;#7b5a32;#c3c63c;26000;Common;Lurks under the first cave entrance.
+Nightfish Sire;L;c;72,52;f;k;5s;-;JF;#6b5085;#9a82af;#a06cc6;180000;Exotic;Big, purple and spiky. Nightfish follow it.
+Cavefish;L;c;72,34;r;l;5o;d;C;#d3b683;#93733f;#eed8ab;5200;Common;Pale brown with yellow eyes.
+Thresher;L;c;74,42;c;k;5a;s;tF;#cc5b2c;#f5b84c;#9f3e17;24000;Exotic;Dark red-orange and aggressive.
+Bonefish;L;c;76,30;f;n;5o;s;C;#afa78e;#988a68;#d9d7d3;84000;Exotic;Always asleep. Only a nearby bomb wakes it.
+Cave Shark;H;c;76,34;f;t;3s;z;C;#9b95a8;#766f89;#b6b0c2;800000;Exotic;Hides in its own pocket. Likes a Bombat on the hook.`,
+offshore: `
+Gallina;S;s;66,38;F;l;10o;-;C;#c9bdbd;#dfa0a0;#dfa0a0;900;Common;Found near the farther Cowfish.
+Kingfish;S;s;54,38;F;v;10o;-;C;#e5bf86;#d18b45;#fff8e6;350;Common;Swarms around the Queenfish.
+Queenfish;M;s;66,22;w;v;5o;-;C;#efa052;#e8743b;#7a3212;2500;Exotic;Escorted everywhere by Kingfish.
+Sibilfin;M;s;74,32;r;l;5o;b;C;#eeb096;#98b7cc;#fbd3c4;18000;Exotic;Fast, and always running from the Turgeon.
+Garump;M;s;74,42;f;t;5a;-;J;#c5fb8a;#ef9c4b;#ef9c4b;5000;Exotic;Green and orange, swims in tight schools.
+Spallow;M;s;66,38;r;l;6o;z;LF;#6ea4e6;#3f74d0;#f0dc7a;8600;Exotic;Plays with Skitter schools.
+Turgeon;L;s;72,40;f;l;4o;m;J;#ec5a5a;#cc4848;#cc4848;12500;Exotic;Large, red and fast. Chases Sibilfin.
+Seraph;L;m;74,28;c;t;6s;l;C;#eaea86;#b6b675;#c2c06c;5800;Exotic;Streamlined, and leaps when hooked.
+Gawker;M;m;74,42;f;l;8o;-;J;#b2da90;#93c56c;#d6efc0;8400;Exotic;Nearly blind. Waits for food to come close.
+Beakfish;M;m;72,40;f;l;6o;-;J;#b29cb9;#86708f;#fff;1200;Common;Turns against the pull of your line.
+Leofish;M;m;66,46;r;l;6o;s;C;#a77fb4;#78557f;#c09fd0;6600;Exotic;Dives when hooked.
+Lumina;M;d;74,34;f;t;8o;i;gC;#22b4c8;#4b9a72;#2fa866;12000;Exotic;Always glowing blue. Comes up at night.
+Bulbfish;S;d;48,48;c;T;9d;D;gC;#94950f;#ccd050;#d6da62;4200;Exotic;Drifts in a long glowing line in the deep.
+Anglerfish;L;d;60,42;r;k;10w;s;tyg;#86b9ae;#5f9a92;#5b8c86;25000;Exotic;Its beacon draws in prey.
+Ray;L;d;80,30;p;n;5o;d;Y;#79859a;#5b6b80;#7ab6ac;15000;Exotic;Glides just above the seafloor.
+Maw;H;d;78,28;f;t;2d;d;C;#b9b1a1;#999684;#e0dccd;350000;Exotic;Hunts the Bulbfish layer. Hook a Bulbfish it is chasing.
+Shark;H;d;78,34;c;t;4a;-;t;#8c8a99;#6f717e;#fff;64000;Exotic;Ignores dead bait. Send a live fish.`,
+ocean: `
+Skitter;S;s;58,42;f;r;8o;-;C;#d1cb6c;#c19136;#c19136;1400;Common;Swarms led by one red alpha.
+Red Skitter;S;s;58,42;f;v;8o;-;C;#df8f6c;#cd3030;#cd3030;12000;Exotic;Alpha of the Skitter swarm.
+Tangfin;S;s;52,40;r;h;8o;-;P1;#ecd35f;#dfa84b;#dfa84b;3200;Exotic;Swims just under the surface near Skitters.
+Grumper;M;s;74,32;c;t;5a;-;J;#e2e2a2;#c2ba79;#fff;800;Common;Territorial, and will not stop lunging.
+Bleaper;M;s;70,38;f;r;8o;-;C;#7dccc6;#8feacb;#a4f2d9;6500;Exotic;Comes out at night and steals bait from the air.
+Stalker;M;s;68,34;r;l;8o;s;C;#9388cf;#9a8fd4;#cfc8fb;26000;Exotic;Long and striped. Follows your boat.
+Sizzer;M;s;72,30;r;r;6o;-;J;#fdd45e;#f09f70;#fff0c0;3800;Exotic;Snaps fishing lines.
+Baby Sizzer;S;s;44,44;f;T;9o;-;L;#fdd45e;#f09f70;#fff0c0;8400;Exotic;Stays close to the grown Sizzers.
+Catfin;L;s;76,28;f;r;4o;s;eF;#d2a955;#e2be6a;#8b6632;6500;Exotic;Orange stripes, open water.
+Tetra;S;m;64,26;r;t;8o;h;C;#e87d79;#efb9b5;#3cc0c8;4800;Exotic;Schools in mid-water.
+Tappy;S;m;64,32;r;l;8o;h;C;#f5d92f;#f2e78c;#b266e2;2800;Exotic;A little deeper than the Tetra.
+Trillow;S;m;62,32;f;v;8d;l;C;#74b6e8;#8accfb;#5bb2a6;3200;Exotic;Swims in a loose circle.
+Sourfish;M;m;74,38;f;l;8o;l;C;#72c8e0;#afe45f;#afe45f;6800;Exotic;Will chase a hook from a long way off.
+Georgian;L;m;74,46;f;l;5m;d;LV;#e3b577;#dda065;#f5dcae;11000;Exotic;Orange and white. Swims alone, slowly.
+Tiger Shark;H;m;80,32;f;t;3d;s;C;#c6c6c6;#999;#a2a2a2;85000;Exotic;Long, grey and striped.
+Koin;L;m;66,44;s;n;6h;b;C;#cbaa3c;#9f8018;#f7eccd;240000;Exotic;Carries a gold coin on its forehead.
+Trumble;L;d;74,40;r;l;6s;s;J;#7ba1d6;#5c80b3;#5e82ba;9400;Exotic;Blue stripes, below the Tiger Shark.
+Nightfish;M;d;76,26;f;k;6o;D;C;#70508c;#a184b5;#9a6bbb;17500;Exotic;Rises at night and sinks by day.
+Stormy;M;d;70,30;f;k;5s;s;C;#b9a764;#f4e056;#9a8947;38000;Exotic;Brown and yellow, just above the seafloor.
+Clownfish;S;d;64,42;r;h;7d;S;C;#e4a22e;#d78c1f;#fff;40000;Exotic;Between the deep and mid-ocean.
+Felish;L;d;74,30;c;t;5s;s;e;#cdcf9b;#a6a878;#b6b885;12500;Exotic;Cruises just above the seafloor.
+Moga;H;d;70,58;r;l;5o;-;L;#939ca8;#b0b9c4;#b4bdc7;180000;Exotic;Shaped like a sunfish. Hates light.
+Noctis;H;d;76,30;f;t;4o;h;CV;#a62750;#dd666a;#b39c9f;250000;Exotic;Surfaces at night and drags hooked fish away.`,
+basin: `
+Puff;S;m;54,54;r;n;10d;-;KL;#d8c65b;#fdf3aa;#fdf3aa;800;Exotic;Stuns what touches it. Swordfish love it.
+Bullfish;M;s;78,32;f;v;4s;b;C;#c6c6dc;#a1a0bd;#e4e5f0;1600;Exotic;Follows boat wakes.
+Swordfish;H;s;66,24;c;v;5o;s;U;#a8d0fb;#28649f;#2f70b0;180000;Exotic;Needs a Puff on the hook.
+Curby;M;m;58,46;r;k;6o;m;J;#76a77b;#4d7f50;#5a8f60;5600;Exotic;Swarms around and investigates other fish.
+Bagu;L;s;72,42;r;l;4a;s;J;#7ba565;#9acb84;#577b47;16000;Exotic;Big-headed pair near the reef wall.
+Chompy;L;m;60,40;c;h;7a;m;J;#9ba0b0;#566179;#6e788e;10000;Exotic;Release it and a Crayfin follows.
+Crayfin;M;m;62,36;w;r;7s;h;C;#5fccd3;#e4df82;#3fa7ae;34500;Common;Trails behind a Chompy.
+Conga;L;m;66,46;f;l;6m;s;C;#de8ab7;#b35fae;#eaa9cb;8800;Exotic;Swims in a conga line.
+Torby;L;d;70,46;f;l;5o;h;LV;#c4c0c8;#e3dfe4;#d9ab55;100000;Exotic;Only two exist. Catch both and they are gone.
+Yin;S;d;62,26;w;k;7a;-;C;#d8e3e1;#656c6c;#fff;64000;Exotic;Bring it together with Yang.
+Gorbon;L;d;70,48;f;t;6s;s;C;#8f9c02;#677100;#768200;11000;Exotic;Near Yin, along the wall.
+Gupper;L;d;72,50;f;l;6o;-;C;#e05d5d;#f09090;#cf4a4a;16000;Exotic;Plump and cherry pink, under the drop-off.
+Sassy;S;d;50,32;w;v;8d;-;C;#5d9b43;#93bd63;#7db053;850;Exotic;Above the pink coral tree.
+Spotter;L;d;72,38;r;k;4s;d;C;#e2a02c;#a26d17;#bb7f1c;18200;Exotic;Sponge-like, beside the pink tree.
+Skrimp;S;d;60,30;r;n;6d;s;Z;#f39a80;#ec8468;#fbc3b0;100;Common;Teeny shrimp, useful as live bait.
+Kernel;M;d;78,42;r;t;7s;s;J;#777751;#555a38;#5b5f3e;3000;Common;Hides on the weedy rocks near the coral tree.`,
+reef: `
+Pink Kisser;S;s;50,46;r;T;10s;-;L;#ec7ada;#b81fa4;#b81fa4;9800;Exotic;Bright pink with a kissing face.
+Garder;S;s;52,42;f;h;8s;-;C;#8d6a4c;#d19660;#d19660;2200;Common;Pale red with a sharp upper fin.
+Celad;S;s;46,42;r;T;9d;-;C;#57c96b;#2f9140;#8be39a;13000;Exotic;Round and green.
+Inno;S;s;46,38;r;T;10o;-;L;#fff2dc;#efc88e;#f4c93b;12000;Exotic;Pale white and yellow.
+Pennyfin;S;s;48,44;f;T;8d;h;C;#cb92ec;#9c68bb;#dcb4f6;11500;Exotic;Purple, on top of the reef wall.
+Sea Jeepy;S;s;52,48;f;h;8o;-;L;#d4d4d4;#bcbcbc;#c6c6c6;16500;Exotic;Pale white, on top of the reef wall.
+Lionfish;M;s;72,34;r;F;5o;s;C;#d9ab6e;#f0d1a6;#f4ddbd;8700;Exotic;Rests on top of the reef wall.
+Yellowjack;M;s;74,28;c;l;5o;s;C;#f6e465;#dfbc3b;#faf0a0;2200;Exotic;Sits still just past the wall.
+Tik Tik;L;s;70,44;r;l;6o;-;C;#f1d767;#dfa744;#fbe797;8500;Exotic;Light golden. Flies out of the water.
+Blooper;M;s;76,54;r;r;7d;D;J;#6fcbc8;#8fe5df;#8fded9;5000;Exotic;Soft light blue with a frown.
+Skiggle;S;m;72,16;p;Q;6d;i;C;#fff7e2;#efca92;#fbc03d;24000;Exotic;White, yellow and wormy.
+Dire Trillow;S;m;74,18;f;v;7d;-;C;#2bc0c4;#1683b7;#fff;18000;Exotic;Swims in large circles.
+Bo;M;m;66,44;f;l;7s;b;L;#80bfec;#b9f0fd;#a6daf7;160000;Exotic;Blue, near the reef wall.
+Blissy;M;m;60,46;F;h;7o;s;C;#bd83e3;#dba0f4;#9b6bbf;12000;Exotic;Purple stripes.
+Spinefish;M;m;72,34;f;k;5o;-;j;#e6da4c;#bf9a33;#c9b33d;4500;Exotic;Spiny and yellow.
+Luifin;L;m;74,42;f;l;5o;D;C;#fe9dcd;#ec76ae;#ffc3e0;12000;Exotic;Pink. Its partner is Mizifin.
+Mizifin;L;m;74,42;f;l;5o;D;C;#bdb0fa;#9f96eb;#d6cefd;12000;Exotic;Blue. Its partner is Luifin.
+Hamahed;H;m;80,24;f;t;4a;-;N;#979386;#7a736c;#b0aa9c;150000;Exotic;A large hammerhead in the middle of the reef.
+Dragonfish;L;m;74,36;f;k;6a;b;tP1;#e2b01f;#71294a;#f3cb4a;120000;Exotic;Head like a dragon, on the reef's far side.
+Angle;S;d;50,48;f;T;9d;D;C;#97652c;#63390f;#fb9322;27000;Exotic;Like a Bulbfish that never lit up.
+Purdy;S;d;60,38;r;n;8s;S;C;#d5e6e9;#8cb6bf;#f3fafb;125000;Exotic;Reel slowly, bigger fish want it too.
+Hue;S;d;56,46;f;T;9o;-;C;#e957a4;#b8257c;#b8257c;22000;Exotic;Hot pink and purple.
+Casper;S;d;34,34;c;M;8o;-;C;#fff;#bdeee8;#2b8f78;80000;Exotic;White and teal boomerang. Follows a lure a long way.
+Rana;S;d;58,52;r;k;8d;-;j;#b3d363;#cf9f68;#cfe58c;9000;Exotic;Right above the reef cave hole.
+Gnawer;S;d;58,46;c;r;8d;-;j;#d9ec67;#c0ca58;#e9f7a0;6000;Exotic;On the reef floor beside the cave hole.
+Wombler;M;d;74,36;f;l;7o;b;J;#f7e05e;#eda233;#fbeda0;18000;Exotic;Yellow and oddly shaped.
+Akuma;M;d;76,28;F;k;7n;-;t;#2c2a2a;#aa2b36;#fff;130000;Exotic;Black with bright red fins.
+Swaller;L;d;74,50;r;l;5a;b;C;#ff9580;#ec7762;#ffc0b0;16000;Exotic;Pink with a lighter belly.`,
+reefcave: `
+Jackfish;S;c;44,42;r;k;6s;-;C;#aecfd1;#8db2b6;#9bbec1;12000;Common;Right of the Lemonback caves.
+Crystalfish;S;c;48,46;w;R;8d;-;L;#a3f7ea;#79ccd2;#d6fffa;500000;Exotic;Lives in the Crystal cave.
+Lemonback;L;c;74,46;f;l;5o;d;C;#f0cb84;#e8c27c;#fbe6b4;34000;Exotic;Has to be lured out of the cracks.
+Santu;L;c;66,38;r;l;5o;h;J;#fcab8c;#dc7a4c;#fcd3c4;16000;Exotic;Pale orange-red, like a carp.
+Magnalav;H;c;78,50;f;r;4d;z;tF;#734878;#572a5c;#5c3465;820000;Exotic;Large, purple and slithering.`,
+dragon: `
+Conpas;S;d;56,38;w;t;6o;-;U1;#c0c0c0;#9c9c9c;#a53636;500;Common;Grey with a pointy, shiny nose.
+Ghast;M;d;74,36;r;l;5o;-;J;#b3cdca;#e9e5cc;#f4f1dd;30000;Common;Near the seafloor, left of the Silo drop.
+Powerfin;M;d;78,24;p;v;6a;i;C;#e3c42c;#c78800;#a88514;120000;Exotic;Yellow and shaped like lightning.
+Mamo;L;d;76,40;r;l;3a;b;C;#a8a68a;#85835f;#efecc1;15000;Exotic;Pale brown giant from the den below the Dragon.
+Old Cusper;L;m;80,56;s;n;0n;D;W;#eeeabe;#c8c09c;#faf8de;38000;Exotic;Eyeless and pale yellow.
+Shaku;H;d;78,38;c;t;4n;z;W;#d5eefa;#b2cfdb;#adc9d6;780000;Exotic;Has a false eye and a pale blue one.
+Dragon;H;m;84,30;w;K;6a;-;Dt;#a02424;#c83c34;#f0c878;1500000;Exotic;Bring an egg and a mega hook.`,
+empty: `
+Swisher;S;c;50,50;f;T;8d;-;C;#c5e4fc;#93bcf0;#dff2ff;9000;Exotic;At the entrance to The Empty.
+Phase;S;c;44,40;f;T;9d;D;x;#958fc8;#7272b8;#cfcae6;50000;Exotic;Two see-through halves with blue fins.
+Carver;M;c;74,34;f;l;6o;s;C;#b5676a;#d9b67d;#8f2f38;2100;Common;Drop the hook straight down.
+Glacier;M;c;72,40;w;h;5d;-;J;#8dc0c2;#93ece9;#a9d7d8;145000;Exotic;Faint blue glow.
+Goldfish;M;c;74,34;F;h;4d;l;C;#fcd22d;#dc9c09;#fff0a0;450000;Exotic;Gold and sparkling.
+Underfin;M;c;76,28;f;h;3d;s;C;#23201f;#141212;#3a3634;450000;Exotic;Sleek and black, at the very bottom.
+Cuddlecanth;L;c;76,34;f;h;4o;D;V;#1d2a50;#3e5580;#2e4272;220000;Exotic;An ancient cousin of the Cuddlefish.`,
+silo: `
+Chaw;S;s;58,46;f;r;8d;-;j;#9fda63;#86b34f;#c4ec95;500;Common;Small and aggressive.
+Babyjaw;S;s;56,48;f;r;9s;m;E;#a9e26b;#9bc364;#fdf07a;24000;Exotic;Follows the Yellowjaw.
+Yellowjaw;M;s;70,42;f;r;6s;m;E;#a9e26b;#9bc364;#fdf07a;5000;Exotic;Green, yellow and a bit elderly.
+Piercer;L;s;62,56;f;n;6d;-;uL;#c94db3;#a8359a;#ac3a93;80000;Exotic;Round, hot pink, with a horn.
+Bitterfish;M;m;76,30;f;t;7d;-;J;#dcc5bd;#cfb0a8;#ecd9d2;3000;Common;Pale pink, like a gulper eel.
+Furrow;M;m;74,40;f;l;7d;s;C;#d0c587;#e0d5a6;#e3dab0;12000;Common;Pale yellow, almost brown.
+Snuggler;S;m;50,46;w;v;7d;-;C;#b7b8fb;#a298d8;#cfd0ff;1400;Common;Looks a lot like a Cuddlefish.
+Josie;L;m;72,46;r;l;6o;h;C;#7a4fae;#5f3f8f;#9a74c6;1000000;Exotic;Purple, in lower mid-water.
+Sodafish;M;m;66,34;r;r;6d;-;S;#fcab3d;#fcda58;#e42a28;1500000;Exotic;Carries a soda can.
+Blue Cusper;L;m;80,56;s;n;5o;-;W;#bfc4e4;#a5abd0;#fff;12000;Exotic;Pale grey, whale-like and smiling.
+Thistle;L;m;58,38;f;F;5o;h;L;#c553b4;#ef86de;#a83f98;140000;Exotic;Hot pink and beaten up.
+Goldbeard;M;d;68,44;f;h;8s;m;E;#ebd569;#cbb140;#dcc04c;250000;Exotic;Bright yellow with a big beard.
+Tim;S;d;60,34;s;n;4d;-;gC;#f2f2f2;#bdbdbd;#fff;12000;Common;White, glowing and ghostly.
+Slimey;M;d;72,40;r;r;7d;l;J;#99cb8e;#aeefab;#b9e2b0;14000;Exotic;Pale teal-green, very deep.
+Lamby;M;d;66,40;r;l;7d;h;tg;#f9ef6c;#4acccb;#fbf59c;18000;Exotic;Subtle yellow glow.
+Lampis;L;d;74,36;f;l;3d;Do;g;#79d264;#53a745;#f6f58a;250000;Exotic;Ooze with glowing rings.
+Geiger;L;d;72,48;r;t;8o;s;gC;#4a6b32;#507d33;#7dff1f;60000;Exotic;Bomb-shaped, right above the Silo door.
+Germ;L;d;66,42;w;r;4a;D;J;#f1fb80;#fc4f08;#fc4f08;220000;Exotic;Left of the Silo door.
+Noxius;S;d;50,44;f;F;7d;-;L;#76625d;#588b4e;#b98370;400000;Exotic;Brown with green frills on its head.
+Zub;M;d;76,34;f;k;7o;zh;m;#407c9b;#1f355c;#76c3c5;50000;Exotic;Blue, with a hat and a yellow Z.
+Abyssal;H;d;74,36;F;t;9r;s;J;#a5a44d;#e0c942;#868532;800000;Exotic;Huge, green and segmented.
+Mask Fish;H;d;74,46;r;k;4d;-;tyG;#2b2b2b;#1d1d1d;#4a4a4a;999999;Exotic;Its lure looks exactly like Tim.`,
+plateau: `
+Orwellian;S;d;60,58;f;r;8d;b;C;#b3834e;#36877b;#44998b;70000;Exotic;Round, brown and blue, on the seabed.
+Flechette;S;m;78,26;f;v;5o;l;C;#90a0ae;#cc4a48;#6b7c8c;1000;Exotic;Follows the Rogachev.
+Rogachev;M;m;70,30;f;k;5a;-;P;#efb23c;#9c5a5a;#d6902a;450000;Exotic;Yellow with purple-tipped fins.
+Caval;M;m;76,34;f;k;5d;c;t;#71964a;#9b4a45;#2e5f28;60000;Common;Green with red webbed fins.
+Smarty;M;m;78,34;p;l;6d;l;e;#e0ba65;#a8482c;#cd8f2c;120000;Exotic;Under the Cusper pod.
+Young Cusper;M;s;80,56;s;n;6o;-;W;#f29ac3;#d970ac;#fff;5000;Exotic;Small, pink, and travels in a pod.
+Bramble;M;d;76,46;f;n;6s;s;C;#ea965a;#c96a42;#d1744a;50000;Exotic;Energetic, just before the rocks.
+Great Cusper;H;m;80,56;s;t;6o;D;W;#949fcf;#8088b5;#aeb7e0;500000;Exotic;Like a blue whale, with ringed eyes.
+Dunkan;H;m;80,30;p;n;3d;h;tq;#78593d;#94704f;#4c3825;1000000;Exotic;Armoured, like a Dunkleosteus.`,
+platcave: `
+Chrono;S;c;52,38;F;h;7d;h;C;#b7bee9;#605db2;#f6f7ff;240000;Exotic;Pale blue and wispy.
+Newk;S;c;64,34;p;v;8d;h;C;#4fb14b;#e561e6;#80c971;420000;Exotic;Colourful, in a hidden pocket.
+Spec;S;c;74,20;p;l;7d;h;x;#4d80bf;#355fb0;#a5ccdb;120000;Exotic;Small, clear and blue.
+Fumer;S;c;58,46;f;h;6s;D;c;#d05158;#b02a3c;#a5273a;35000;Common;Red, with a crown symbol.
+Minute;M;c;78,30;f;n;6d;z;C;#d3eef8;#3d60b5;#79b4d2;24000;Exotic;Like porcelain with blue swirls.
+Swooshers;M;c;72,50;f;r;6d;z;C;#8378b9;#7560a3;#9484da;82000;Common;At the bottom of the second cave.
+Lumos;M;c;74,24;w;l;6o;h;g;#06d8fc;#3530c4;#35e7ff;140000;Exotic;Very bright.
+Buffalo Fish;L;c;76,40;r;r;5o;D;qJ;#53813f;#476f38;#6d4a37;125000;Common;Its horn breaks cave rocks.
+Great Carver;L;c;78,42;c;h;4o;s;J;#b55a5c;#d8bb82;#7d2f38;300000;Exotic;A much larger Carver.
+Ancient Kingfish;L;c;76,32;f;k;5o;s;ce;#dba768;#c97a2a;#c99255;1000000;Common;Wears a crown.
+Paladin;L;c;76,40;r;l;5a;s;C;#51656f;#7b8f98;#83c4b8;160000;Exotic;Strange and grey.
+Primitive;L;c;74,42;f;l;4s;d;jV;#de7c51;#b3bd63;#b0573a;220000;Exotic;Orange with tusks.`,
+kelp: `
+Rodi;S;m;62,34;f;n;9o;s;C;#fc5c38;#ba2817;#d43f27;50000;Exotic;Orange-red, above the kelp.
+Lav;S;m;66,28;p;t;6d;-;C;#dc3245;#a4142b;#ee5564;50000;Exotic;Pinkish-red, swims with Rodi.
+Rodilav;L;m;70,46;f;v;5d;s;e;#d9343f;#b82a1b;#fc6238;300000;Exotic;Rodi and Lav in one.
+Lil Cheesefin;S;d;62,46;f;l;10d;D;C;#fce994;#d9ab58;#d9ab58;12000;Common;Small, round and yellow.
+Elder Cheesefin;L;d;78,54;p;l;4s;D;Cv;#fce994;#d9ab58;#d9ab58;32000;Common;Has a mottled green belly.
+Boom Puff;S;s;52,52;f;k;6a;h;K;#efb268;#fb5a5c;#f01b24;1600;Exotic;A red puffer that explodes.
+Dijon;M;m;78,40;f;t;6o;i;J;#cea16b;#a38456;#a78050;12000;Common;A larger, browner Mustardfish.
+Elder Mustardfish;L;d;76,42;f;l;5o;i;J;#dfe57d;#b1bd66;#a9b86a;4500;Common;Lives above the glowing bulbs.
+Cuda;M;m;84,22;f;k;4o;s;tP1;#3c8851;#6cb667;#266030;5000;Common;Green, like a barracuda.
+Fin;M;s;74,34;F;h;6d;D;P1;#cd55cf;#eb80f0;#9a3eae;14000;Exotic;Purple, like a dolphin.
+Bishop;M;m;80,24;p;t;5d;s;P1;#878787;#666;#5a5a5a;60000;Rare;Circles around the Regina.
+Regina;L;m;76,40;f;t;4d;cb;C;#912c2a;#d6a332;#e6bd59;700000;Exotic;Red and yellow, guarded by Bishops.
+Volteen;M;m;72,28;r;h;5a;l;C;#51a39e;#dfe978;#65cbdf;140000;Exotic;Energetic, and it glows.
+Garm;M;d;72,46;f;t;9o;D;J;#fdd580;#97c55c;#fff5c0;35000;Common;Just before the Labyrinth.
+Mossy;L;d;76,34;f;t;5d;H;C;#c43c46;#a52a50;#48794a;150000;Exotic;Green and red.
+Lindfin;M;d;60,34;w;F;6d;H;C;#8a2857;#c169bf;#8fd691;150000;Exotic;Purple, green and red.
+Tart;L;d;76,34;f;k;5o;sb;C;#5d7857;#cb7c4d;#d3b189;56000;Exotic;Green stripes, orange fins, purple head.
+Twohead;L;m;72,46;r;l;6o;d;tJ;#c52e34;#eda55c;#951318;100000;Exotic;Large, red, with an underbite and whiskers.
+Problematicus;H;m;84,26;c;t;3d;s;J;#63839f;#4a6684;#8ca2b5;990000;Exotic;Enormous, at the far end of the sea.`,
+labyrinth: `
+Maize;S;c;46,46;s;h;8o;s;C;#c9c9c9;#838383;#8e8e8e;400000;Exotic;Grey stripes.
+Remi;S;c;48,46;f;T;5d;s;L;#a08fb8;#452f68;#47326a;52000;Common;Swims in a line of three.
+Feen;S;c;72,34;f;l;6d;s;C;#d4203f;#ec870f;#9d1440;80000;Common;Colourful cave fish.
+Centy;S;c;60,44;f;F;5m;-;C;#aaa0d2;#716cb2;#7468b8;50000;Common;Helmet head and a mohawk fin.
+Thermo;S;c;60,44;r;T;8d;S;gC;#c5373d;#fb6717;#fcc92c;40000;Exotic;Glows, with vents along its sides.
+Flash;M;c;66,14;f;v;5s;b;U;#506aa8;#3a5488;#a5b6ea;450000;Common;A small ancestor of the Swordfish.
+Mudback;M;c;76,38;r;k;7s;d;P1;#96784b;#ab9368;#6f5632;70000;Common;Brown and spiny.
+Magmer;L;c;74,40;c;n;3d;D;gJe;#983d40;#fc810a;#742b2f;600000;Exotic;Superheated, above the lava vents.
+Chook;L;c;76,46;f;h;3d;D;J;#413d38;#2b2421;#5a554f;100000;Common;Dumpy and brown-grey.
+Yellow Carp;L;c;74,38;f;l;7o;zh;C;#f9e2cc;#f2ac18;#2b2b2b;320000;Common;Yellow, black and white schools.
+Bombig;L;c;78,54;s;l;3o;D;J;#285a70;#6a3c70;#1f425f;320000;Exotic;A very large Bombat.`
+};
+const FISH = Object.entries(FISH_SRC).flatMap(([region, t]) => t.trim().split('\n').map(l => {
+  const [name, size, depth, box, tail, dorsal, eye, pat, ex, c1, c2, c3, value, rarity, note] = l.split(';'), [L, H] = box.split(',').map(Number);
+  return { name, region, size, depth, L, H, tail, dorsal, eye, pat, ex, c1, c2, c3, value: +value, rarity, note };
+}));
+</script><script>
+/* Draws every fish as flat shapes, from the look codes in fish.js. Fish face left, as in the game.
+   tail:   f fork, F long fork, r round fan, c crescent, w flowing, p pointed, s small paddle
+   dorsal: t triangle, l long and low, k spiky, r round, h tall, v swept back, T tall above and below,
+           M thin crescent, F frilled, Q wavy edge, K flames, R crystals, n none
+   eye:    size, then o ringed, d plain, s sleepy, a angry, m masked, w white, r red, h happy, n special or none
+   pat:    s stripes, S broad bands, d spots, D a few big spots, i side dots, l long stripes, b belly,
+           h head colour, H half and half, m mask, z swirl, c crest, o glow rings
+   ex:     C closed mouth, J open jaw, L lips, W wide smile, E underbite, t teeth, j jagged jaw, P tube snout, P1 short snout,
+           U bill, U1 beak, u horn, y lure, K spines all round, e whiskers, m hat, c crown, q armoured head, S soda can,
+           N hammer head, V big belly fin, F frilled side fin, g glow, x see-through, k fringe, Y ray, Z shrimp, D dragon */
+let artId = 0;
+const INK = '#3b3b3f';
+const mix = (hex, to, t) => { const p = h => (h = h.slice(1), h.length === 3 ? [...h].map(c => parseInt(c + c, 16)) : [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))); const a = p(hex), b = p(to); return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+function drawFish(f, opt = {}) {
+  const sil = opt.shadow, c = x => sil ? '#0a1420' : x, c1 = c(f.c1), c2 = c(f.c2), c3 = c(f.c3);
+  const has = k => f.ex.includes(k), id = 'k' + (artId++), l = f.L / 2, h = f.H / 2, X = l * .92; // facing right, flipped at the end
+  const P = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`, C = (x, y, r, fill, o = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" opacity="${o}"/>`;
+  let back = '', body, front = '', o = '';
+  const dark = c(mix(f.c1, '#1c1c28', .22)), lite = c(mix(f.c1, '#ffffff', .22)), fdark = c(mix(f.c2, '#1c1c28', .16));
+  const blunt = f.H / f.L > .58 || has('W') || has('J') && f.H / f.L > .5;
+  /* tail */
+  const t = -l + 5, s = Math.max(13, Math.min(24, h * .95));
+  back += { f: P(`M${t} -4Q${t - 12} -${s * .5} ${t - 23} -${s}Q${t - 14} 0 ${t - 23} ${s}Q${t - 12} ${s * .5} ${t} 4Z`, c2),
+    F: P(`M${t} -3Q${t - 10} -${s * .7} ${t - 34} -${s * 1.25}Q${t - 24} -${s * .3} ${t - 9} 0Q${t - 24} ${s * .3} ${t - 34} ${s * 1.25}Q${t - 10} ${s * .7} ${t} 3Z`, c2),
+    r: P(`M${t + 2} -4C${t - 10} -${s} ${t - 27} -${s} ${t - 25} 0C${t - 27} ${s} ${t - 10} ${s} ${t + 2} 4Z`, c2),
+    c: P(`M${t + 3} -3Q${t - 10} -${s * .4} ${t - 19} -${s * 1.3}Q${t - 13} 0 ${t - 19} ${s * 1.3}Q${t - 10} ${s * .4} ${t + 3} 3Z`, c2),
+    w: P(`M${t + 3} -4C${t - 10} -${s} ${t - 26} -${s * .7} ${t - 38} -${s * 1.05}Q${t - 30} -${s * .5} ${t - 33} -2Q${t - 27} 2 ${t - 37} ${s * .8}C${t - 24} ${s * .6} ${t - 12} ${s} ${t + 3} 4Z`, c2),
+    p: P(`M${t + 8} -7Q${t - 12} -8 ${t - 28} 1Q${t - 12} 9 ${t + 8} 6Z`, c2),
+    s: P(`M${t + 2} -3Q${t - 6} -11 ${t - 13} -8Q${t - 10} 0 ${t - 13} 8Q${t - 6} 11 ${t + 2} 3Z`, c2) }[f.tail];
+  /* fins behind the body */
+  const T = -h * .74, spikes = (n, a, b, len, y) => Array.from({ length: n }, (_, i) => { const x = a + (b - a) * i / n, w = (b - a) / n; const k = Math.sin((i + .7) / n * 3); return `L${(x + w * .15).toFixed(1)} ${(y - len * (.5 + .5 * k)).toFixed(1)}L${(x + w).toFixed(1)} ${(y - len * .25 * k).toFixed(1)}`; }).join('');
+  const D = f.dorsal, anal = P(`M${-l * .15} ${h * .5}Q${-l * .5} ${h * 1.3} ${-l * .62} ${h * 1.12}Q${-l * .5} ${h * .7} ${-l * .6} ${h * .25}Z`, c2);
+  if (D === 't') back += P(`M${l * .25} ${T}Q0 ${T - 9} ${-l * .3} ${T - 19}Q${-l * .22} ${T} ${-l * .42} ${T + 6}Z`, c2) + anal;
+  if (D === 'l') back += P(`M${l * .42} ${T + 3}C${l * .2} ${T - 15} ${-l * .45} ${T - 13} ${-l * .72} ${T - 3}L${-l * .6} ${T + h * .5}Z`, c2) + anal;
+  if (D === 'r') back += P(`M${l * .3} ${T}C${l * .2} ${T - 18} ${-l * .3} ${T - 17} ${-l * .36} ${T + 6}Z`, c2) + anal;
+  if (D === 'h') back += P(`M${l * .32} ${T + 2}Q${l * .05} ${T - 23} ${-l * .5} ${T - 23}Q${-l * .28} ${T - 8} ${-l * .5} ${T + 9}Z`, c2) + anal;
+  if (D === 'v') back += P(`M${l * .35} ${T + 4}C${l * .1} ${T - 20} ${-l * .5} ${T - 21} ${-l * 1.02} ${T - 17}Q${-l * .6} ${T - 5} ${-l * .3} ${T + 8}Z`, c2) + anal;
+  if (D === 'k') back += P(`M${l * .45} ${T + 5}${spikes(6, l * .45, -l * .78, 19, T + 3)}L${-l * .4} ${T + 12}Z`, c2) + P(`M${-l * .1} ${h * .5}L${-l * .3} ${h * 1.2}L${-l * .38} ${h * .95}L${-l * .56} ${h * 1.12}L${-l * .6} ${h * .3}Z`, c2);
+  if (D === 'T') back += P(`M${l * .5} ${T + 4}Q${l * .1} ${T - 18} ${-l * .75} ${T - 16}Q${-l * .5} 0 ${-l * .75} ${-T + 16}Q${l * .1} ${-T + 18} ${l * .5} ${-T - 4}Z`, c2);
+  if (D === 'M') back += P(`M${l * .5} -12Q${l * .1} -36 ${-l * 1.5} -42Q${-l * .7} -20 ${-l * .7} 0Q${-l * .7} 20 ${-l * 1.5} 42Q${l * .1} 36 ${l * .5} 12Z`, c2);
+  if (D === 'F') back += [0, 1, 2, 3, 4].map(i => { const x = l * .45 - i * l * .26; return P(`M${x + 5} ${T + 5}Q${x + 1} ${T - 12} ${x - 13} ${T - 19 + i * 2}Q${x - 8} ${T - 4} ${x - 6} ${T + 9}Z`, i % 2 ? fdark : c2); }).join('') + anal;
+  if (D === 'Q') back += P(`M${l * .6} -5Q${l * .4} -17 ${l * .15} -10Q0 -18 ${-l * .2} -10Q${-l * .4} -16 ${-l * .7} -7L${-l * .7} 7Q${-l * .4} 16 ${-l * .2} 10Q0 18 ${l * .15} 10Q${l * .4} 17 ${l * .6} 5Z`, c2);
+  if (D === 'K') back += Array.from({ length: 11 }, (_, i) => { const x = l * .55 - i * 8.5, y = i % 2 ? -8 : 6, u = i % 2 ? -1 : 1; return P(`M${x + 9} ${y}Q${x - 3} ${y + u * 13} ${x - 23} ${y + u * 22}Q${x - 12} ${y + u * 7} ${x - 9} ${y}Z`, i % 3 ? c2 : fdark); }).join('');
+  if (D === 'R') back += P(`M4 ${T + 4}L10 ${T - 13}L-4 ${T - 20}L-14 ${T - 9}L-26 ${T - 10}L-31 ${T + 7}L-20 ${T + 24}Z`, c2) + P(`M4 ${T + 4}L-4 ${T - 20}L-14 ${T - 9}L-12 ${T + 8}Z`, c3, 'opacity=".75"') + anal;
+  if (has('K')) back += Array.from({ length: 15 }, (_, i) => { const a = i / 15 * 6.283, q = (r, b) => `${(r * l * 1.02 * Math.cos(b)).toFixed(1)} ${(r * h * Math.sin(b)).toFixed(1)}`; return P(`M${q(.9, a - .12)}L${q(1.28, a)}L${q(.9, a + .12)}Z`, c(f.name === 'Boom Puff' ? '#fbd9a5' : f.c2)); }).join('');
+  if (has('k')) back += P(Array.from({ length: 12 }, (_, i) => `M${l * .3 - i * 4.4} ${h * .6}l-5 10l5-6Z`).join(''), c2);
+  /* body: a rounded head, a notch for the mouth, and a taper to the tail */
+  const mo = has('J') || has('j') || has('t') || has('W') || has('E'), my = has('W') ? h * .2 : has('J') || has('j') ? h * .22 : 4, md = mo ? Math.max(11, f.L * .2) : 7, nose = blunt ? h * .8 : h * .46;
+  const jaw = has('E') ? 4 : has('J') ? -5 : -3;
+  body = has('K') ? `M${-l} 0A${l} ${h} 0 1 0 ${l} 0A${l} ${h} 0 1 0 ${-l} 0Z`
+    : `M${-l} -4C${-l * .45} ${-h * .62} ${-l * .2} ${-h} ${l * .22} ${-h * .98}C${l * .62} ${-h * .95} ${l} ${-nose} ${l} ${my - 3}Q${l - 1} ${my} ${l - md} ${my + (has('J') ? 3 : 1)}Q${l - md * .4} ${my + (mo ? 6 : 3)} ${l + jaw} ${my + (mo ? 6 : 3)}C${l * .86} ${Math.max(h * .72, my + 9)} ${l * .4} ${h} ${l * .05} ${h * .96}C${-l * .4} ${h * .9} ${-l * .6} ${h * .4} ${-l} 4Z`;
+  if (has('D')) body = `M${-l} -5C${-l * .5} -20 -4 -14 ${l * .3} -13L${l * .62} -16L${l} -6L${l} 1L${l - 16} 4L${l - 2} 9L${l * .5} 13C0 16 ${-l * .4} 4 ${-l} 5Z`;
+  if (has('Y')) body = `M${l} -2C${l * .7} -17 ${l * .2} -15 0 -9C${-l * .4} -8 ${-l * .7} -4 -${l} 0L${-l * .5} 6Q${-l * .1} 28 ${l * .1} 27Q${l * .7} 18 ${l} -2Z`;
+  if (has('Z')) body = `M46 -11L20 -16C-6 -21 -26 -12 -27 5C-28 17 -20 23 -10 21L-9 13C-16 12 -13 -1 2 -2C12 -2 18 -4 24 -7Z`;
+  if (has('U') && !has('U1')) back += P(`M${l * .55} -5L${l + 34} 1L${l * .55} 6Z`, c1);
+  if (has('U1')) back += P(`M${l * .5} -9L${l + 26} 2L${l * .5} 9Z`, c3) + P(`M${l * .5} 2L${l + 26} 2L${l * .5} 9Z`, c(mix(f.c3, '#ffffff', .2)));
+  if (has('P')) back += has('P1') ? P(`M${l * .5} -8L${l + 11} 1Q${l + 13} 5 ${l + 9} 6L${l * .5} 10Z`, c1) : P(`M${l * .5} -8Q${l * .9} -3 ${l + 20} -4Q${l + 25} -5 ${l + 24} 0Q${l + 26} 6 ${l + 20} 5L${l * .5} 11Z`, c(f.name === 'Snoutfish' ? f.c3 : f.c1));
+  if (has('N')) back += P(`M${l * .5} 2L${l * .72} 15Q${l * .85} 19 ${l * .93} 12L${l * .95} 0Z`, dark);
+  o += back + `<clipPath id="${id}"><path d="${body}"/></clipPath>` + P(body, c1);
+  if (!sil) {
+    let p = '';
+    const pt = k => f.pat.includes(k);
+    if (pt('b')) p += P(`M${l + 4} ${h * .3}Q${l * .2} ${h * .75} ${-l} 3V${h + 4}H${l + 4}Z`, c3);
+    if (pt('m')) p += C(l * .55, 1, h * .72, c3, .9);
+    if (pt('h')) p += P(`M${l * .28} ${-h - 2}Q${l * .02} 0 ${l * .3} ${h + 2}H${l + 6}V${-h - 2}Z`, c3);
+    if (pt('H')) p += P(`M${-l * .1} ${-h - 2}Q${l * .15} 0 ${-l * .05} ${h + 2}H${l + 6}V${-h - 2}Z`, c3);
+    if (pt('s')) p += [-.62, -.32, -.02, .27].map(k => P(`M${l * k - 2} ${-h - 2}Q${l * k + 11} 0 ${l * k - 3} ${h + 2}H${l * k + 4}Q${l * k + 18} 0 ${l * k + 6} ${-h - 2}Z`, c3, 'opacity=".85"')).join('');
+    if (pt('S')) p += [-.62, .2].map(k => P(`M${l * k - 5} ${-h - 2}Q${l * k + 8} 0 ${l * k - 5} ${h + 2}H${l * k + 6}Q${l * k + 20} 0 ${l * k + 6} ${-h - 2}Z`, c3)).join('');
+    if (pt('l')) p += [-.5, -.05, .4].map(y => P(`M${l * .4} ${h * y}Q0 ${h * y - 5} ${-l} ${y * 6}Q0 ${h * y + 3} ${l * .4} ${h * y + 4}Z`, c3)).join('');
+    if (pt('d')) p += Array.from({ length: 17 }, (_, i) => C(l * .28 - (i * 37 % 100) / 100 * l * 1.15, -h * .75 + (i * 61 % 100) / 100 * h * 1.45, 1.6 + i * 7 % 3 * .9, c3)).join('');
+    if (pt('D')) p += [[.05, -.5, .2], [-.22, -.05, .16], [.12, .45, .17], [-.45, -.25, .1], [-.32, .4, .11]].map(([x, y, r]) => C(l * x, h * y, h * r + 1, c3)).join('');
+    if (pt('i')) p += [.12, -.1, -.3].map((x, i) => C(l * x, 0, 4 - i, c3)).join('');
+    if (pt('z')) p += `<path d="M${l * .3} ${-h}Q${-l * .1} ${-h * .1} ${l * .25} ${h * .5}M${l * .02} ${-h}Q${-l * .5} 0 ${-l * .12} ${h * .7}M${-l * .35} ${-h}Q${-l * .75} 0 ${-l * .45} ${h}" stroke="${c3}" stroke-width="5" fill="none"/>`;
+    if (pt('o')) p += C(-2, 0, h * .42, c3) + C(l * .6, -h * .6, h * .3, c3);
+    if (pt('c')) p += P(`M${l * .3} ${-h * .1}l5-9l3 5l4-8l4 8l3-5l5 9q-12 6-24 0Z`, c3, 'opacity=".8"');
+    if (has('q')) p += P(`M${l * .25} ${-h - 2}L${l * .12} ${-h * .1}L${l * .5} 1L${l + 4} 3V${-h - 2}Z`, c3) + `<path d="M${l * .55} ${-h}L${l * .5} -2M${l * .3} ${-h * .5}L${l} ${-h * .45}" stroke="${dark}" stroke-width="2" fill="none"/>`;
+    if (has('V')) p += `<ellipse cx="0" cy="${h * .55}" rx="${l * .5}" ry="${h * .5}" fill="${c(mix(f.c1, '#ffffff', .15))}"/>`;
+    if (f.name === 'Elder Cheesefin') p += P(`M${-l * .7} ${h}V${h * .3}q6-7 12 0t12 0t12 0V${h}Z`, '#e9f8c8') + P(`M${-l * .7} ${h}V${h * .55}q6-6 12 0t12 0t12 0V${h}Z`, '#6f9152');
+    if (has('G')) p += P(`M${-l * .4} ${-h}L${l * .2} ${-h * .4}L${l * .55} ${-h * .5}L${l * .2} ${-h * 1.1}Z`, c3);
+    if (has('R') || D === 'R') p += '';
+    p += P(`M${-l} 2Q0 ${h * .75} ${l} ${h * .5}V${h + 5}H${-l}Z`, '#1c1c28', 'opacity=".07"');
+    o += `<g clip-path="url(#${id})">${p}</g>`;
+    /* side fin */
+    if (has('F')) front += [0, 1, 2].map(i => P(`M${l * .1} ${h * .1}Q${-l * .05 - i * 5} ${h * .5} ${-l * .28 - i * 3} ${h * (1.25 - i * .32)}Q${-l * .3 - i * 4} ${h * .5} ${l * .02} ${h * -.05}Z`, i % 2 ? fdark : c2)).join('');
+    else if (!has('Y') && !has('Z') && !has('D')) front += P(has('W') ? `M${-l * .05} ${h * .62}Q${-l * .3} ${h * .9} ${-l * .3} ${h * 1.35}Q${-l * .1} ${h * 1.4} ${l * .1} ${h * .72}Z` : `M${l * .16} ${h * .22}Q${-l * .2} ${h * .3} ${-l * .3} ${h * .78}Q${-l * .02} ${h * .95} ${l * .18} ${h * .5}Z`, fdark);
+    if (has('Z')) front += [10, 2, -6].map(x => P(`M${x + 3} -3Q${x + 5} 5 ${x - 1} 9Q${x + 1} 3 ${x - 2} -2Z`, c2)).join('');
+    if (has('W')) front += P(`M${l - 1} ${my}Q${l - md * .5} ${my + 1} ${l - md} ${my + 1}Q${l - md * .6} ${my + 6} ${l - 2} ${my + 5}Z`, '#fff');
+    if (has('E')) front += P(`M${l - md} ${my + 1}Q${l - 4} ${my + 6} ${l + 6} ${my + 2}Q${l + 3} ${my + 14} ${l - md - 2} ${my + 9}Z`, c3);
+    if (has('L')) front += P(`M${l - 3} ${my - 4}q9-1 8 4q3 5-6 5q-3-4-2-9Z`, c2);
+    if (has('t') || has('j')) front += P(has('j') ? `M${l - 1} ${my - 1}l-3 6l-2-6l-3 6l-2-6l-3 5l-1-4ZM${l - 3} ${my + 8}l-3-5l-2 5l-3-5l-2 5Z` : `M${l - 1} ${my - 1}l-2 5l-2-4l-2 5l-2-5l-2 4l-2-4Z`, '#fff');
+    if (has('e')) front += `<path d="M${l - 6} ${my + 5}q2 9-4 15M${l - 11} ${my + 5}q0 9-6 13" stroke="${c2}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    if (has('S')) front += `<g transform="rotate(8)"><rect x="-13" y="-15" width="19" height="28" rx="2.5" fill="#e42a28"/><rect x="-13" y="-15" width="19" height="4" fill="#cfd5da"/><rect x="-13" y="9" width="19" height="4" fill="#cfd5da"/><path d="M-9 4Q2 3-3-1T2-7" stroke="#fff" stroke-width="3" fill="none"/></g><path d="M-17-10L-22 12M8-12L12 12" stroke="#b9a98a" stroke-width="2"/>`;
+    if (has('m')) front += P(`M${l * .05} ${-h * .8}l3-17h26l2 17Z`, '#5b95a0') + P(`M${-l * .1} ${-h * .8}q22 7 45 0q-20-7-45 0Z`, '#4a7f8c');
+    if (f.name === 'Koin') front += C(l * .72, -h * .72, 6, '#f3cf52') + C(l * .72, -h * .72, 3.5, '#a88620');
+    /* eye */
+    const er = +f.eye.replace(/\D/g, '') * .82, ek = f.eye.slice(-1), ex = has('Y') ? l * .5 : has('Z') ? 18 : has('D') ? l * .58 : has('q') ? l * .3 : has('N') ? l * .82 : l * (blunt ? .5 : .56), ey = has('Z') ? -12 : has('Y') ? -11 : has('N') ? 11 : has('D') ? -9 : has('W') ? h * .12 : -h * (blunt ? .16 : .24);
+    if (ek === 'm') front += `<ellipse cx="${ex}" cy="${ey}" rx="${er * 1.9}" ry="${er * 1.5}" fill="${dark}"/>`;
+    if (ek === 'o') front += C(ex, ey, er * 1.3, lite) + C(ex, ey, er * 1.05, dark);
+    if (ek === 'w') front += C(ex, ey, er, '#fff');
+    else if (ek === 'r') front += C(ex, ey, er, '#fff') + C(ex, ey, er * .7, '#b4331e') + C(ex, ey, er * .35, INK);
+    else if (ek === 'h') front += `<path d="M${ex - 6} ${ey}q6-7 12 0" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    else if (ek === 'n') front += f.name === 'Shaku' ? P(`M${ex} ${ey}l10 5l-9 1Z`, INK) + C(ex - 1, ey, 4, '#e2555c') : er ? P(`M${ex - 11} ${ey}Q${ex} ${ey - 10} ${ex + 11} ${ey}Q${ex} ${ey + 9} ${ex - 11} ${ey}Z`, c2) + C(ex, ey, er * .8, '#f1ddc4') : '';
+    else if (er) {
+      if (f.name === 'Geiger') front += C(ex, ey, er * .8, '#7dff1f'); else if (/^Bomb/.test(f.name)) front += C(ex, ey, er * .8, '#ef5aa8');
+      else front += C(ex, ey, ek === 'o' ? er * .75 : er, INK);
+      const lid = has('q') ? c3 : f.pat.includes('m') || f.pat.includes('h') ? c3 : c1;
+      if (ek === 's') front += P(`M${ex - er - 1.5} ${ey - er - 1.5}H${ex + er + 1.5}V${ey - er * .1}H${ex - er - 1.5}Z`, lid);
+      if (ek === 'a') front += P(`M${ex - er - 1.5} ${ey - er - 2}H${ex + er + 1.5}V${ey + er * .35}L${ex - er - 1.5} ${ey - er * .7}Z`, lid);
+    }
+  }
+  if (has('u')) front += P(`M${l * .55} ${-h * .5}L${l + 34} ${-h * .55}L${l * .7} ${-h * .22}Z`, c2);
+  if (has('c')) front += P(`M${l * .2} ${-h * .75}l-4-17l8 7l5-10l5 10l8-7l-3 17Z`, c2) + C(l * .2 + 9, -h * .75 - 7, 2.5, c('#b5312a'));
+  if (has('y')) front += `<path d="M${l * .3} ${-h * .8}C${l * .4} ${-h - 24} ${l * 1.1} ${-h - 20} ${l * 1.15} ${-h * .5}" stroke="${c2}" stroke-width="3" fill="none"/>` + (sil ? '' : C(l * 1.15, -h * .45, 9, '#f4ffe0', .3)) + C(l * 1.15, -h * .45, 4.5, c('#f1fbe8'));
+  if (has('D') && !sil) front += P(`M${l * .5} -13Q${l * .2} -30 ${-l * .05} -31Q${l * .2} -20 ${l * .3} -10ZM${l * .62} -15Q${l * .5} -31 ${l * .3} -36Q${l * .5} -22 ${l * .48} -12Z`, c3) + `<path d="M${l * .95} -4Q${l * 1.3} -10 ${l * 1.25} -22M${l * .9} 9Q${l * 1.2} 14 ${l * 1.25} 24" stroke="${c3}" stroke-width="2" fill="none"/>`;
+  o += front;
+  if (has('g') && !sil) o = `<ellipse rx="${l + 26}" ry="${h + 22}" fill="${lite}" opacity=".14"/><ellipse rx="${l + 13}" ry="${h + 11}" fill="${lite}" opacity=".18"/>` + o;
+  return `<g transform="scale(-1 1)translate(6 0)" ${has('x') ? 'opacity=".8"' : ''}>${o}</g>`;
+}
+const fishSvg = (f, w = 64) => `<svg class="fi" viewBox="-68 -52 136 104" width="${w}" height="${Math.round(w * .765)}" aria-hidden="true">${drawFish(f)}</svg>`;
+</script><script>
+/* An original, calm fishing tune and the sound effects, all made in the browser. Nothing here is sampled. */
+const Sound = (() => {
+  let ac, out, bus, timer, step = 0, next = 0, on = true; const strings = new Map();
+  try { on = localStorage.getItem('cgg-sound') !== 'off'; } catch {}
+  const hz = m => 440 * 2 ** ((m - 69) / 12), BEAT = 60 / 76 / 2; // eighth notes at 76 bpm
+  // A: warm and settled. B: a little wistful. Each bar is a bass note and four chord tones.
+  const BARS = [[41, 57, 60, 64, 67], [45, 57, 60, 64, 69], [46, 58, 62, 65, 69], [48, 58, 60, 64, 67], [41, 57, 60, 65, 69], [50, 57, 62, 65, 69], [43, 58, 62, 65, 70], [48, 55, 60, 64, 70],
+    [50, 57, 62, 65, 69], [45, 57, 60, 64, 67], [46, 58, 62, 65, 70], [41, 57, 60, 65, 69], [43, 58, 62, 65, 67], [50, 57, 62, 65, 69], [46, 58, 62, 65, 67], [48, 58, 60, 64, 67]];
+  const PICK = [1, 3, 2, 4, 3, 2, 4, 2];
+  // melody per bar: [eighth, midi, length]
+  const TUNE = [[[0, 72, 3], [3, 74, 1], [4, 77, 3]], [[0, 76, 2], [2, 72, 5]], [[0, 74, 3], [3, 77, 1], [4, 81, 3]], [[0, 79, 6]], [[1, 77, 2], [3, 79, 1], [4, 81, 3]], [[0, 77, 2], [2, 74, 5]], [[0, 74, 2], [2, 72, 2], [4, 70, 3]], [[0, 72, 6]],
+    [[0, 81, 3], [4, 77, 3]], [[0, 79, 2], [2, 76, 5]], [[0, 77, 3], [4, 74, 3]], [[0, 72, 6]], [[1, 70, 2], [3, 72, 1], [4, 74, 3]], [[0, 77, 4], [5, 76, 2]], [[0, 74, 3], [3, 72, 1], [4, 70, 3]], [[0, 72, 7]]];
+  function pluck(m, t, v, to = bus) { // a plucked string (Karplus-Strong)
+    let b = strings.get(m);
+    if (!b) { const r = ac.sampleRate, n = Math.round(r / hz(m)), len = Math.floor(r * 2.2), d = (b = ac.createBuffer(1, len, r)).getChannelData(0); let p = 0;
+      for (let i = 0; i < n; i++) d[i] = p = p * .55 + (Math.random() * 2 - 1) * .45; for (let i = n; i < len; i++) d[i] = (d[i - n] * .5 + d[i - n + 1] * .5) * .996; for (let i = 0; i < 900; i++) d[len - 1 - i] *= i / 900; strings.set(m, b); }
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(to); s.start(t);
+  }
+  function tone(f, t, len, v, type = 'sine', to = bus, f2) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.07, len / 4)); g.gain.setValueAtTime(v, t + len * .6); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g).connect(to); o.start(t); o.stop(t + len + .02); return o;
+  }
+  function noise(t, len, v, f1, f2, to = out) {
+    const n = ac.createBuffer(1, Math.ceil(ac.sampleRate * len), ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = n; q.type = 'bandpass'; q.Q.value = .8; q.frequency.setValueAtTime(f1, t); q.frequency.exponentialRampToValueAtTime(f2, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + len * .3); g.gain.linearRampToValueAtTime(0, t + len); s.connect(q).connect(g).connect(to); s.start(t);
+  }
+  function tick() {
+    if (next < ac.currentTime) next = ac.currentTime + .1;
+    while (next < ac.currentTime + .5) {
+      const bar = Math.floor(step / 8), b = bar % 16, e = step % 8, c = BARS[b], pass = Math.floor(bar / 16) % 3, sw = e % 2 ? .035 : 0;
+      pluck(c[PICK[e]], next + sw, .2 + (e % 4 ? 0 : .06));
+      if (e === 0) { tone(hz(c[0]), next, BEAT * 5, .17, 'triangle'); for (const m of c.slice(1)) tone(hz(m), next, BEAT * 8.4, .013, 'sawtooth', soft); }
+      if (e === 5) tone(hz(c[0] + (b % 2 ? 7 : 12)), next, BEAT * 2.4, .08, 'triangle');
+      if (pass !== 2) for (const [at, m, len] of TUNE[b]) if (at === e) { const o = tone(hz(m), next + sw, BEAT * len, .075, 'sine'); tone(hz(m + 12), next + sw, BEAT * len * .7, .012); const l = ac.createOscillator(), a = ac.createGain(); l.frequency.value = 5; a.gain.value = hz(m) * .006; l.connect(a).connect(o.frequency); l.start(next); l.stop(next + BEAT * len + .1); }
+      if (step % 32 === 0) noise(next, 5.5, .035, 380, 700, bus); // a slow wave
+      step++; next += BEAT;
+    }
+  }
+  let soft;
+  function start() {
+    if (!on || document.hidden) return;
+    try {
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = .8; out.connect(ac.destination); bus = ac.createGain(); bus.gain.value = .75; bus.connect(out);
+        soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 700; soft.connect(bus);
+        const d = ac.createDelay(1), f = ac.createGain(), w = ac.createGain(); d.delayTime.value = BEAT * 1.5; f.gain.value = .3; w.gain.value = .22; bus.connect(d); d.connect(f).connect(d); d.connect(w).connect(out); }
+      ac.resume(); if (!timer) { tick(); timer = setInterval(tick, 120); }
+    } catch {}
+  }
+  const stop = () => { clearInterval(timer); timer = 0; ac?.suspend(); };
+  for (const e of ['pointerup', 'keydown']) addEventListener(e, () => { if (!timer) start(); }); // browsers only allow sound after a click or key
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : ac && start());
+  const fx = f => (...a) => { if (on && ac && ac.state === 'running') try { f(ac.currentTime + .01, ...a); } catch {} };
+  return {
+    get on() { return on; },
+    set(v) { on = v; try { localStorage.setItem('cgg-sound', v ? 'on' : 'off'); } catch {} v ? start() : stop(); },
+    engine: fx((t, s) => { noise(t, s, .16, 160, 210); for (let i = 0; i < s * 9; i++) tone(62 + i % 2 * 6, t + i / 9, .09, .1, 'triangle', out); }),
+    cast: fx(t => { noise(t + .3, .35, .22, 700, 2600); tone(620, t + .72, .13, .22, 'sine', out, 170); noise(t + .74, .3, .1, 900, 400); }),
+    yes: fx(t => [65, 69, 72, 77].forEach((m, i) => pluck(m, t + i * .09, .4, out))),
+    nope: fx(t => { tone(247, t, .2, .14, 'triangle', out, 220); tone(196, t + .24, .4, .14, 'triangle', out, 155); }),
+    win: fx(t => [65, 69, 72, 77, 81, 84, 81, 84].forEach((m, i) => { pluck(m, t + i * .12, .5, out); if (i === 7) [65, 69, 72, 77].forEach(c => pluck(c, t + i * .12, .35, out)); }))
+  };
+})();
+</script><script>
+{
+const $ = id => document.getElementById(id), MAX = 20, HINT = 3, SURF = 170, START = 450, TIP_Y = 80;
+const SIZE = { S: 'Small', M: 'Medium', L: 'Large', H: 'Huge' }, SCALE = { S: .7, M: .86, L: 1.05, H: 1.3 };
+const DEPTH = { s: 'Near the surface', m: 'Mid-water', d: 'Deep', c: 'In the caves' };
+/* x0, x1, the y range of each depth band, and fx: where the boat stops and the float sits */
+const R = {
+  shore:     { n: 'Shore', x: [200, 480], fx: 475, b: { s: [200, 350], m: [350, 480], d: [480, 630] } },
+  shorecave: { n: 'Shore caves', x: [130, 440], fx: 420, b: { c: [745, 1045] } },
+  offshore:  { n: 'Offshore', x: [480, 790], fx: 640, b: { s: [200, 440], m: [440, 660], d: [660, 910] } },
+  ocean:     { n: 'Open ocean', x: [790, 1100], fx: 945, b: { s: [200, 440], m: [440, 660], d: [660, 910] } },
+  basin:     { n: 'The Basin', x: [1100, 1360], fx: 1230, b: { s: [200, 440], m: [440, 680], d: [680, 980] } },
+  reef:      { n: 'Coral Reef', x: [1360, 1700], fx: 1480, b: { s: [200, 335], m: [335, 475], d: [475, 625] } },
+  reefcave:  { n: 'Reef caves', x: [1400, 1670], fx: 1600, b: { c: [745, 1045] } },
+  dragon:    { n: 'Dragon waters', x: [1700, 2010], fx: 1800, b: { m: [200, 420], d: [420, 625] } },
+  empty:     { n: 'The Empty', x: [1730, 1990], fx: 1925, b: { c: [745, 1045] } },
+  silo:      { n: 'The Silo', x: [2010, 2370], fx: 2190, b: { s: [200, 420], m: [420, 680], d: [680, 1000] } },
+  plateau:   { n: 'The Plateau', x: [2370, 2740], fx: 2500, b: { s: [200, 330], m: [330, 480], d: [480, 625] } },
+  platcave:  { n: 'Plateau caves', x: [2420, 2710], fx: 2630, b: { c: [745, 1045] } },
+  kelp:      { n: 'Kelp forest', x: [2740, 3200], fx: 2900, b: { s: [200, 330], m: [330, 480], d: [480, 625] } },
+  labyrinth: { n: 'The Labyrinth', x: [2770, 3150], fx: 3030, b: { c: [745, 1045] } }
+};
+const path = f => [f.region, f.region + f.depth, f.region + f.depth + f.size, f.name];
+const shared = (a, b) => { const p = path(a), q = path(b); let i = 0; while (i < 4 && p[i] === q[i]) i++; return i; };
+const byName = new Map(FISH.map(f => [f.name, f]));
+const norm = s => s.toLowerCase().replace(/[^a-z]/g, '');
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- saved state ---------- */
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const dailyFish = day => { // a seeded shuffle per cycle, so no fish repeats until all have appeared
+  const n = FISH.length, cyc = Math.floor(day / n), a = FISH.map((_, i) => i); let s = (cyc + 1) * 2654435761 >>> 0;
+  const rnd = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return FISH[a[day % n]];
+};
+/* log holds guesses (fish names) and hints ({ out: [regions] } or { lv: 1 }) in order */
+const fresh = m => ({ mode: m, day: today(), fish: (m === 'daily' ? dailyFish(today()) : FISH[Math.floor(Math.random() * FISH.length)]).name, g: [], log: [], hints: 0, over: '' });
+const valid = s => s && byName.has(s.fish) && Array.isArray(s.g) && s.g.every(n => byName.has(n));
+const saved = m => { const s = load('cgg2-' + m, null); if (valid(s)) return s; const old = load('cgg-' + m, null); return valid(old) ? { ...old, log: [...old.g] } : null; }; // games saved before hints changed
+let mode = load('cgg-mode', 'daily'), S, seen = 0, busy = false, run = 0, boatX = START;
+const stats = load('cgg-stats', { played: 0, won: 0, streak: 0, best: 0, last: 0 });
+const persist = () => { save('cgg2-' + S.mode, S); save('cgg-mode', S.mode); };
+const used = () => S.g.length + S.hints * HINT;
+const target = () => byName.get(S.fish);
+/* what the player has been shown so far: the newest guess stays secret until the cat reacts */
+const known = () => { let k = 0; for (const e of S.log.slice(0, seen)) k = typeof e === 'string' ? Math.max(k, shared(byName.get(e), target())) : e.lv ? Math.min(3, k + 1) : k; return k; };
+const over = () => seen === S.log.length ? S.over : '';
+const ruledOut = () => new Set(S.log.slice(0, seen).flatMap(e => typeof e === 'string' ? (byName.get(e).region === target().region ? [] : [byName.get(e).region]) : e.out ?? []));
+const home = () => known() || over() === 'won' ? R[target().region].fx : START;
+const say = t => { $('say').textContent = t; };
+/* counts down to 12 am local time, then swaps in the new daily fish */
+function clock() {
+  const d = new Date(), s = Math.max(0, Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 1000));
+  const t = [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+  document.querySelectorAll('[data-next]').forEach(e => { if (e.textContent !== t) e.textContent = t; });
+  if (S.mode === 'daily' && S.day !== today()) { $('win').close(); open('daily'); say("It's a new day, so there is a new mystery fish."); }
+}
+function open(m, anew) {
+  run++; mode = m; const old = saved(m);
+  S = !anew && old && (m === 'free' || old.day === today()) ? old : fresh(m);
+  seen = S.log.length; busy = false; persist(); $('guess').value = ''; suggest(); mood(''); setBoat(home()); render();
+  const start = !S.log.length; say(start ? (m === 'daily' ? "Today's mystery fish is out there. Make your first cast." : 'A new mystery fish is out there. Make a cast.') : '');
+  bubble(S.over ? '' : start ? 'Where should we fish?' : known() ? "It's around here somewhere." : 'Where to next?');
+  camera(boatX, true);
+}
+
+/* ---------- map geometry ---------- */
+const node = (f, lv) => { // 1 float, 2 depth, 3 size
+  const r = R[f.region], cave = f.depth === 'c', top = r.b[f.depth][0];
+  if (lv === 1) return [r.fx, SURF];
+  if (lv === 2) return [(r.x[0] + r.x[1]) / 2 - 22, top + (cave ? 22 : 16)];
+  return [r.x[0] + (r.x[1] - r.x[0]) * ({ S: .16, M: .4, L: .63, H: .86 })[f.size], top + (cave ? 58 : 46)];
+};
+const curve = (a, b, i, f) => i === 1 && f.depth === 'c' ? `M${a}C${a[0]} 420 ${b[0] + 22} 480 ${b[0] + 22} 640Q${b[0] + 22} 720 ${b}`
+  : i === 1 ? `M${a}Q${a[0]} ${(a[1] + b[1]) / 2 + 20} ${b}` : `M${a}Q${a[0]} ${(a[1] + b[1]) / 2 + 8} ${b}`;
+const blob = (x0, x1) => { const m = (x0 + x1) / 2, w = x1 - x0; return `M${m - 58} 632C${m - 40} 652 ${m - 34} 672 ${m - 70} 700C${x0 + w * .2} 716 ${x0 - 4} 742 ${x0 + 6} 800C${x0 + 26} 850 ${x0 - 34} 880 ${x0 - 16} 950C${x0 - 8} 1040 ${x0 + 60} 1036 ${x0 + w * .32} 1058S${x0 + w * .62} 1036 ${x0 + w * .74} 1060S${x1 + 20} 1040 ${x1 + 14} 960C${x1 - 14} 900 ${x1 + 34} 860 ${x1 + 6} 790C${x1 - 6} 730 ${x1 - w * .2} 734 ${m + 66} 700C${m + 36} 670 ${m + 42} 652 ${m + 60} 632Q${m} 646 ${m - 58} 632Z`; };
+const FLOOR = 'M0 120C70 112 130 134 176 176C200 230 208 420 240 560Q280 630 380 636L455 640C500 680 476 860 520 915Q640 938 800 916T1080 930Q1110 990 1190 990T1316 960C1340 860 1318 700 1352 636Q1500 622 1690 640T2000 636C2030 760 1990 940 2040 1002Q2180 1020 2330 1002C2380 900 2330 720 2384 640Q2560 622 2750 638T3200 632';
+function scenery() {
+  const arr = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  const caves = ['shorecave', 'reefcave', 'empty', 'platcave', 'labyrinth'];
+  const mount = (x, w, h) => `<path d="M${x - w} 176Q${x - w * .4} ${176 - h * .55} ${x - 12} ${176 - h}Q${x} ${170 - h} ${x + 12} ${176 - h}Q${x + w * .4} ${176 - h * .55} ${x + w} 176Z" fill="#a9cfe6"/><path d="M${x - w * .3} ${176 - h * .66}Q${x - 24} ${176 - h * .9} ${x - 12} ${176 - h}Q${x} ${170 - h} ${x + 12} ${176 - h}Q${x + 24} ${176 - h * .9} ${x + w * .3} ${176 - h * .66}l-${w * .12}-3l-${w * .1} 9l-${w * .12}-10l-${w * .1} 10Z" fill="#fff"/>`;
+  const tree = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" fill="${c}" d="M-9 0Q-4-30-12-44Q-40-40-44-56Q-60-66-42-78Q-44-98-22-94Q-8-112 10-98Q34-104 38-82Q58-74 44-58Q36-40 12-44Q4-30 10 0Z"/>`;
+  const bush = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" fill="${c}" d="M-60 6Q-66-20-44-24Q-42-48-18-44Q0-64 18-46Q42-50 44-24Q66-20 60 6Z"/>`;
+  const curl = (x, y, k, c) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 0C-4-40-22-70 2-90C24-104 38-72 18-68C6-66 6-80 16-79" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+  const reeds = (x, y, c) => `<path d="M${x} ${y}q-3-20-12-28M${x} ${y}q0-24 2-38M${x} ${y}q4-18 14-26" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  /* sea plants, after the reef and kelp screenshots */
+  const tube = (x, y, h, b, c, d) => `<path d="M${x} ${y}Q${x + b * .2} ${y - h * .5} ${x + b} ${y - h}" stroke="${c}" stroke-width="19" fill="none" stroke-linecap="round"/><path d="M${x} ${y}Q${x + b * .2} ${y - h * .5} ${x + b} ${y - h}" stroke="${d}" stroke-width="19" fill="none" stroke-dasharray="2.5 13"/><ellipse cx="${x + b}" cy="${y - h - 5}" rx="7" ry="4" fill="${d}"/>`;
+  const twig = (x, y, k, c, w = 7) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 4Q-3-24 2-52M0-8Q-20-20-20-48M-19-32Q-30-38-32-54M1-24Q18-30 20-58M12-32Q28-34 34-50" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+  const blade = (x, y, h, c, i) => { const w = i % 2 ? 15 : -15; return `<path d="M${x - 8} ${y}C${x - 8 + w} ${y - h * .25} ${x - 8 - w} ${y - h * .5} ${x + w * .7} ${y - h}C${x + 8 - w * .6} ${y - h * .5} ${x + 9 + w} ${y - h * .25} ${x + 8} ${y}Z" fill="${c}"/>`; };
+  const bulb = (x, y, h) => `<path d="M${x} ${y}V${y - h}" stroke="#7d8240" stroke-width="5"/><circle cx="${x}" cy="${y - h - 18}" r="40" fill="#ffff7a" opacity=".16"/><path d="M${x - 17} ${y - h - 18}C${x - 18} ${y - h - 46} ${x + 18} ${y - h - 46} ${x + 17} ${y - h - 18}Q${x + 14} ${y - h} ${x} ${y - h}T${x - 17} ${y - h - 18}Z" fill="#fdf84a"/><path d="M${x - 9} ${y - h - 22}q2-12 10-13" stroke="#fffde0" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M${x - 16} ${y - h + 4}Q${x} ${y - h - 6} ${x + 16} ${y - h + 4}Q${x} ${y - h + 8} ${x - 16} ${y - h + 4}Z" fill="#8f9a4e"/>`;
+  const roots = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 0Q-6 26-18 40T-16 74M-10 30Q0 48-3 62M22 0Q26 30 38 44T36 84M30 34Q18 52 22 70" stroke="#6b625e" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  return `<defs>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5580a6"/><stop offset=".28" stop-color="#3b5c82"/><stop offset=".62" stop-color="#253a5a"/><stop offset="1" stop-color="#121a2a"/></linearGradient>
+    <linearGradient id="rockg" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="#5f9a45"/><stop offset=".17" stop-color="#4b4d54"/><stop offset=".55" stop-color="#36373e"/><stop offset="1" stop-color="#202127"/></linearGradient></defs>
+  <rect y="-90" width="3200" height="310" fill="#cfeeff"/>
+  ${[[330, 150, 118], [1180, 170, 100], [1900, 190, 124], [2700, 170, 104]].map(m => mount(...m)).join('')}
+  <path d="M0 96Q220 60 480 100T1000 104T1500 118T2100 112T2700 118T3200 104V200H0Z" fill="#b4d99a"/>
+  ${[[470, 122, .62], [610, 124, .8], [1060, 126, .8], [1330, 136, .62], [1640, 136, .75], [2080, 132, .8], [2460, 138, .7], [2860, 134, .82], [3090, 130, .7]].map(t => tree(...t, '#7fb277')).join('')}
+  <path d="M0 122Q260 104 520 134T1060 140T1620 146T2200 142T2760 146T3200 138V200H0Z" fill="#6fa758"/>
+  ${[[560, 150, .8], [1010, 156, .9], [1480, 158, .7], [1980, 158, .9], [2350, 160, .7], [2980, 156, .9]].map(b => bush(...b, '#558f50')).join('')}
+  ${arr(26, i => reeds(430 + i * 109, 172, i % 2 ? '#86bb62' : '#4f8a4c'))}
+  <path id="wv" d="M0 170${arr(20, i => `q40 ${i % 2 ? 13 : -13} 80 0t80 0`)}V1120H0Z" fill="url(#water)"/>
+  <path d="M470 770Q620 670 800 740T1100 750T1360 700V1000H470Z" fill="#1d2e4a" opacity=".55"/><path d="M2000 760Q2160 700 2380 780V1010H2000Z" fill="#17243b" opacity=".6"/>
+  <g id="fogs"></g><path id="floor" d="${FLOOR}V1120H0Z" fill="url(#rockg)"/><g id="rocks"></g>
+  <path d="M0 120C70 112 130 134 176 176Q196 214 200 262Q150 244 120 262T0 250Z" fill="#5f9a45"/><path d="M0 120C70 112 130 134 176 176L190 200Q120 158 0 150Z" fill="#7cc04e"/>
+  ${curl(30, 122, 1, '#3c7a63')}${bush(22, 124, .7, '#3c7a63')}
+  <g transform="translate(92 124)" fill="#3c7a63"><path d="M-36 2V-34L-46-32L0-74L46-32L36-34V2Z"/><path d="M-10 2v-24q10-12 20 0V2Z" fill="#5f9a7c"/></g>
+  ${reeds(140, 136, '#4f8a4c')}${reeds(160, 148, '#86bb62')}
+  ${caves.map((k, i) => `<path d="${blob(...R[k].x)}" fill="${['#141a28', '#17243a', '#0e1018', '#15171f', '#241820'][i]}"/><path d="${blob(...R[k].x)}" fill="none" stroke="#1c1d23" stroke-width="16" opacity=".7"/>`).join('')}
+  ${roots(200, 742, 1)}${roots(330, 736, .8)}${roots(1780, 742, .8)}${roots(1900, 738, .9)}${roots(2480, 742, .9)}${roots(2620, 736, .7)}
+  ${arr(7, i => `<circle cx="${2830 + i * 42}" cy="${1040 - i % 2 * 8}" r="20" fill="#ff6a1a" opacity=".2"/><path d="M${2818 + i * 42} 1050q12-${22 + i % 3 * 8} 24 0Z" fill="#ff8a2a"/>`)}
+  ${arr(6, i => `<path d="M${1436 + i * 36} 1040l9-${34 + i % 3 * 16}l13 ${36 + i % 3 * 14}Z" fill="#93dcdd"/><path d="M${1445 + i * 36} ${1006 - i % 3 * 16}l13 ${36 + i % 3 * 14}l-9 0Z" fill="#c4f5f0"/>`)}
+  ${tube(1376, 632, 92, -10, '#c03a62', '#8f2347')}${tube(1402, 634, 118, 8, '#d44e77', '#9c2c50')}${tube(1428, 634, 74, 16, '#b22f55', '#7f1c3d')}${twig(1452, 632, 1, '#d98a4a')}${twig(1590, 634, .9, '#e0b56a')}
+  ${[0, 1, 2, 3, 4].map(i => `<path d="M${1626 + i * 5} 636Q${1612 + i * 12} 590 ${1602 + i * 20} ${560 - i % 2 * 22}" stroke="${i % 2 ? '#12a565' : '#0c8250'}" stroke-width="11" fill="none" stroke-linecap="round"/>`).join('')}
+  ${twig(1684, 640, 1, '#b8423c', 9)}
+  <g transform="translate(1262 975)">${twig(0, 0, 1.7, '#c97aa8', 12)}${[[-52, -84], [-26, -94], [6, -96], [34, -100], [56, -84]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${22 - i % 2 * 4}" fill="${i % 2 ? '#f3a3cd' : '#e58abb'}"/>`).join('')}</g>
+  ${arr(5, i => blade(290 + i * 34, 640, 70 + i % 3 * 26, i % 2 ? '#3d6b3f' : '#5a6b22', i))}${arr(4, i => blade(590 + i * 90, 922, 60 + i % 2 * 30, '#2f5038', i))}
+  ${arr(13, i => blade(2776 + i * 33, 640, 210 + (i * 67) % 190, i % 3 ? '#2f6b3c' : '#43863f', i))}
+  ${bulb(2800, 640, 120)}${bulb(3020, 640, 70)}${bulb(3130, 640, 160)}
+  ${arr(8, i => blade(2760 + i * 56, 642, 120 + (i * 41) % 120, i % 2 ? '#3f7d47' : '#285a35', i + 1))}
+  <g transform="translate(2190 1012)"><path d="M-96 6h192v-22h-192Z" fill="#5c6068"/><path d="M-78-16h156v-13h-156Z" fill="#8a8f98"/><path d="M-66-16l14-13h20l-14 13ZM-16-16l14-13h20l-14 13ZM34-16l14-13h20l-14 13Z" fill="#e2b62e"/><path d="M0-29v13" stroke="#2d3037" stroke-width="5"/></g>
+  <path d="M120 152h112v9h-112ZM150 160v40h8v-40ZM210 161v60h8v-60Z" fill="#7a5a33"/><path d="M120 152h112v3h-112Z" fill="#a9824e"/>`;
+}
+function boulders() { // lumpy grey rocks along the seafloor and cave rims, as in the game
+  let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', FLOOR); const len = p.getTotalLength(); let o = '';
+  const rock = (x, y, r, c) => { const n = 9, a0 = rnd() * 6, pts = Array.from({ length: n }, (_, i) => { const a = a0 + i / n * 6.283, q = r * (.84 + rnd() * .3); return [x + q * Math.cos(a), y + q * .9 * Math.sin(a)]; });
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2].map(v => v.toFixed(1)).join(' ');
+    const d = `M${mid(pts[n - 1], pts[0])}` + pts.map((q, i) => `Q${q.map(v => v.toFixed(1)).join(' ')} ${mid(q, pts[(i + 1) % n])}`).join('') + 'Z';
+    return `<path d="${d}" fill="${c[0]}"/><path d="${d}" fill="${c[1]}" transform="translate(${(x * .3 - 3).toFixed(1)} ${(y * .3 - 5).toFixed(1)}) scale(.7)"/>`; };
+  for (let l = 300; l < len; l += 38) { const q = p.getPointAtLength(l), t = q.y > 760 ? ['#2c2e35', '#383a42'] : ['#43454c', '#55575f']; if (q.x > 188) o += rock(q.x, q.y + 16, 26 + rnd() * 14, t); }
+  for (let i = 0; i < 90; i++) { const x = 20 + rnd() * 3160, y = 690 + rnd() * 400; if (!(x > 450 && x < 1370) && !(x > 1985 && x < 2400) || y > 1040) o += rock(x, y, 28 + rnd() * 34, ['#2b2c33', '#303239']); }
+  $('rocks').innerHTML = o;
+}
+const cat = `<g id="boat">
+  <path d="M640 128H742Q756 128 764 118L776 108H926Q916 168 862 198Q850 204 830 204H648Q612 200 604 152Z" fill="#6b4204"/><path d="M604 152Q700 176 906 142Q890 178 862 198Q850 204 830 204H648Q612 200 604 152Z" fill="#573503"/>
+  <path d="M612 128V96Q612 90 620 90H704L722 128Z" fill="#7d5412"/><path d="M606 96Q606 86 616 86H708L716 97Z" fill="#f4c678"/><path d="M622 100H660V124H622ZM668 100H698L709 124H668Z" fill="#4b3a26"/><path d="M630 122l14-20h8l-14 20ZM676 122l14-20h7l-14 20Z" fill="#8d7657"/>
+  <path d="M598 126H740Q752 126 760 116L770 106Q774 102 780 102H934L920 114H784L770 126Q760 138 746 138H604Z" fill="#f8cb80"/>
+  <g id="puss"><path d="M784 102Q764 96 762 72Q760 60 756 52Q776 58 778 78Q780 88 790 92Z" fill="#fbe3b8"/><path d="M756 52Q776 58 777 74Q768 62 756 52Z" fill="#f0a24a"/>
+  <path d="M784 102Q782 74 802 72H822Q838 78 838 102Z" fill="#fff"/><path d="M784 102Q782 86 790 78Q792 94 806 102Z" fill="#efe6d4"/>
+  <path d="M782 26L778-4L802 14ZM838 26L842-4L818 14Z" fill="#fff"/><path d="M778-4L780 12L792 6ZM842-4L840 12L828 6Z" fill="#f0a24a"/>
+  <path d="M776 44C774 6 846 6 844 44C846 82 774 82 776 44Z" fill="#fff"/><path d="M776 44Q776 66 798 71Q786 60 786 40Z" fill="#efe6d4"/>
+  <ellipse cx="816" cy="57" rx="15" ry="6" fill="#fde2bd"/>
+  <g class="e0"><ellipse cx="803" cy="45" rx="6.5" ry="9" fill="#2a1d14"/><ellipse cx="830" cy="45" rx="6.5" ry="9" fill="#2a1d14"/><circle cx="805" cy="41" r="2.6" fill="#fff"/><circle cx="832" cy="41" r="2.6" fill="#fff"/><path d="M803 53q3 0 4-4M830 53q3 0 4-4" stroke="#b5702c" stroke-width="2" fill="none"/></g>
+  <g class="e1"><ellipse cx="803" cy="48" rx="6" ry="7" fill="#2a1d14"/><ellipse cx="830" cy="48" rx="6" ry="7" fill="#2a1d14"/><path d="M793 41L808 35M840 41L825 35M811 62q5-6 11 0" stroke="#2a1d14" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+  <g class="e2"><path d="M796 48q7-10 14 0M823 48q7-10 14 0M809 56q7 8 14 0" stroke="#2a1d14" stroke-width="3.4" fill="none" stroke-linecap="round"/></g>
+  <path d="M768 25Q810 8 852 25Q850 32 810 28Q770 32 768 25Z" fill="#cdb98f"/><path d="M782 22Q786-4 810-4T838 22Q810 14 782 22Z" fill="#e0cfa6"/><path d="M783 19Q810 10 837 19L838 24Q810 15 782 24Z" fill="#8a6a42"/><circle cx="810" cy="-4" r="4" fill="#cdb98f"/></g>
+  <g id="rod"><path d="M836 88Q866 58 918 50" stroke="#d9c79a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M828 94L850 74" stroke="#6b4a2c" stroke-width="9" stroke-linecap="round"/><circle cx="852" cy="84" r="7" fill="#d3a93a" stroke="#8a6a1e" stroke-width="2.5"/><path d="M812 88L832 92" stroke="#fff" stroke-width="15" stroke-linecap="round"/><circle cx="836" cy="92" r="7.5" fill="#f0a24a"/></g></g>`;
+$('map').innerHTML = scenery() + '<g id="cfogs"></g><g id="links"></g><g id="lines"></g><g id="names"></g><g id="boatpos"><g id="face">' + cat.replace('<g id="boat">', '<g id="hull"><g class="wake" fill="#e4f1fb"><path d="M596 206q-30-16-64 0q34 10 64 0Z"/><path d="M548 212q-22-12-50 0q28 8 50 0Z"/><path d="M900 206q30-22 48 0q-22 9-48 0Z"/></g>') + '</g></g><g id="shoal"></g><g id="bub"></g>';
+boulders();
+$('fogs').innerHTML = Object.entries(R).filter(([, r]) => !r.b.c).flatMap(([k, r]) => Object.entries(r.b).map(([d, [y0, y1]]) => {
+  const top = y0 === 200 ? 174 : y0, last = y1 === Math.max(...Object.values(r.b).flat());
+  return `<rect class="fog" data-b="${k + d}" x="${r.x[0]}" y="${top}" width="${r.x[1] - r.x[0]}" height="${(last ? 1110 : y1) - top}"/>`;
+})).join('');
+$('cfogs').innerHTML = Object.entries(R).filter(([, r]) => r.b.c).map(([k, r]) => `<path class="fog" data-b="${k}c" d="${blob(...r.x)}"/>`).join('');
+$('names').innerHTML = Object.values(R).map(r => `<text class="rn" x="${(r.x[0] + r.x[1]) / 2}" y="${r.b.c ? 1098 : 236}">${r.n}</text>`).join('');
+
+/* ---------- the boat ---------- */
+let left = false;
+const tip = () => left ? boatX - 237 : boatX; // the rod tip, on either side of the boat
+function setBoat(x, tilt = 0) {
+  boatX = x;
+  $('boatpos').setAttribute('transform', `translate(${(x - 918 * .8).toFixed(1)} 40.8) scale(.8) rotate(${tilt} 770 204)`);
+  $('face').setAttribute('transform', left ? 'translate(1540 0) scale(-1 1)' : '');
+  const t = [tip(), TIP_Y];
+  document.querySelectorAll('.link').forEach(p => { const fx = +p.dataset.x; p.setAttribute('d', `M${t}Q${(t[0] + fx) / 2} ${Math.abs(t[0] - fx) < 60 ? 120 : 176} ${fx} ${SURF}`); });
+  $('bub').setAttribute('transform', `translate(${x} 0)`);
+}
+function mood(m) { $('boatpos').classList.remove('sad', 'joy'); if (m) { void $('boatpos').getBoundingClientRect(); $('boatpos').classList.add(m); } }
+function bubble(t) {
+  const b = $('bub'); if (!t) { b.innerHTML = ''; return; }
+  b.innerHTML = '<path/><text y="-31"></text>'; const tx = b.querySelector('text'); tx.textContent = t;
+  const w = tx.getComputedTextLength() + 44, flip = boatX - 30 + w > 3180, x0 = flip ? -140 - w : -34, x1 = x0 + w; tx.setAttribute('x', x0 + 22);
+  const tail = flip ? `L${x1 - 14} -12L${x1 + 14} 28L${x1 - 44} -12` : `L${x0 + 44} -12L${x0 - 16} 28L${x0 + 14} -12`;
+  b.querySelector('path').setAttribute('d', `M${x0 + 12} -72H${x1 - 12}Q${x1} -72 ${x1} -60V-24Q${x1} -12 ${x1 - 12} -12${tail}H${x0 + 12}Q${x0} -12 ${x0} -24V-60Q${x0} -72 ${x0 + 12} -72Z`);
+}
+const wait = ms => new Promise(r => setTimeout(r, calm() ? Math.min(ms, 60) : ms));
+const scale = () => $('map').getBoundingClientRect().width / 3200;
+function camera(x, jump, ease = .14) { const s = $('sea'), to = Math.max(0, Math.min(s.scrollWidth - s.clientWidth, x * scale() - s.clientWidth / 2)); s.scrollLeft = jump || calm() ? to : s.scrollLeft + (to - s.scrollLeft) * ease; }
+const focusOn = x => $('sea').scrollTo({ left: x * scale() - $('sea').clientWidth / 2, behavior: calm() ? 'instant' : 'smooth' });
+/* sails to x and resolves true, or false if a newer guess took over */
+function sail(x, me, quick) {
+  const from = boatX, d = Math.abs(x - from), ms = calm() ? 1 : d < 4 ? 250 : Math.min(quick ? 1500 : 2600, (quick ? 350 : 600) + d * (quick ? .7 : 1.05)); let t0;
+  left = x < from - 4 && !calm(); $('boatpos').classList.add('moving'); if (d > 4) Sound.engine(ms / 1000);
+  return new Promise(done => { const step = t => {
+    if (me !== run) return done(false); t0 ??= t; const p = Math.min(1, (t - t0) / ms), e = p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
+    if (p === 1) { left = false; $('boatpos').classList.remove('moving'); setBoat(x); camera(x + 60, true, 1); return done(true); }
+    setBoat(from + (x - from) * e, (d > 4 ? -2.4 : 0) * Math.sin(p * Math.PI) * (left ? -1 : 1)); camera(boatX + 60, false, .16); requestAnimationFrame(step);
+  }; requestAnimationFrame(step); });
+}
+
+/* ---------- drawing the lines ---------- */
+function drawMap(latest) {
+  const T = target(), end = over(), k = end ? 4 : known(), segs = new Map(), fishAt = [], stack = {}, out = ruledOut();
+  const all = S.g.filter(n => latest || n !== hold).map(n => byName.get(n)); if (end && !all.includes(T)) all.push(T);
+  const spot = f => { const key = path(f)[2], i = stack[key] = (stack[key] ?? -1) + 1, n = node(f, 3);
+    const room = R[f.region].b[f.depth][1] - n[1] - 20, step = Math.min(46, room / 3); return [n[0] + (i % 2 ? 26 : -8) + (i > 2 ? 8 : 0), n[1] + 38 + i * step * .8]; };
+  const add = (f, i, to, hit, isNew) => { const key = path(f)[i], old = segs.get(key); if (old) { old.hit ||= hit; return; } segs.set(key, { d: curve(node(f, i), to, i, f), hit, isNew, i }); };
+  for (const f of all) {
+    const pending = f.name === hold, sh = pending ? 0 : Math.min(k, shared(f, T)), at = spot(f);
+    for (let i = 1; i < 4; i++) add(f, i, i === 3 ? at : node(f, i + 1), i < sh, f === latest);
+    fishAt.push([f, at, f === latest]);
+  }
+  for (let i = 1; i < Math.min(k, 3); i++) add(T, i, node(T, i + 1), true, false);
+  let o = '';
+  for (const s of [...segs.values()].sort((a, b) => a.hit - b.hit)) o += `<path class="ln${s.hit ? ' hit' : ''}${s.isNew ? ' new' : ''}" ${s.isNew ? `pathLength="1" style="animation-delay:${.3 + s.i * .28}s;animation-duration:.32s"` : ''} d="${s.d}"/>`;
+  const dots = new Set(), regs = new Set([...all.map(f => f.region), ...(k ? [T.region] : [])]);
+  for (const f of [...all, ...(k ? [T] : [])]) for (let i = 2; i <= 3; i++) {
+    const key = path(f)[i - 1], gold = key === path(T)[i - 1] && k >= i; if (dots.has(key) || (f === T && !end && !gold)) continue; dots.add(key);
+    const [x, y] = node(f, i); o += `<circle cx="${x}" cy="${y}" r="${gold ? 9 : 6}" fill="${gold ? '#fdf46a' : '#fff'}" stroke="#15202f" stroke-width="3"/>`;
+  }
+  for (const r of regs) { const gold = k && r === T.region; o += `<g transform="translate(${R[r].fx} ${SURF})"><circle r="15" fill="#fff"/><path d="M-15 0A15 15 0 0 1 15 0Z" fill="${gold ? '#fdd835' : out.has(r) ? '#7a7d86' : '#e8503a'}"/><circle r="15" fill="none" stroke="#15202f" stroke-width="3"/></g>`; }
+  $('lines').innerHTML = o;
+  $('links').innerHTML = [...regs].map(r => `<path class="link${k && r === T.region ? ' hit' : ''}" data-x="${R[r].fx}"/>`).join(''); setBoat(boatX);
+  let q = '';
+  if (!end && k) { // once the region is known, the mystery fish hangs from the end of the gold line
+    const [nx, ny] = node(T, k), r = R[T.region], b = r.b[T.depth];
+    const [x, yy] = k === 1 ? [nx + 6, 330] : [k === 3 && 'LH'.includes(T.size) ? r.x[0] + 42 : r.x[1] - 42, Math.min(b[1] - 44, ny + 90)];
+    q = `<path d="M${nx} ${ny}Q${(nx + x) / 2} ${yy} ${x} ${yy - 14}" class="ln hit" stroke-dasharray="4 12"/><g transform="translate(${x} ${yy})"><circle r="50" fill="#fdf46a" opacity=".3"/><g>${drawFish(byName.get('Snobfish'), { shadow: 1 })}</g><text y="13" x="3" text-anchor="middle" font-size="40" fill="#fdf46a">?</text></g>`;
+  }
+  $('shoal').innerHTML = q + fishAt.map(([f, [x, y], n]) => { const win = end && f === T;
+    return `<g class="sp${n || win ? ' last' : ''}" tabindex="0" role="img" aria-label="${f.name}, ${R[f.region].n}, ${DEPTH[f.depth]}, ${SIZE[f.size]}" transform="translate(${x} ${y})"><g class="${n ? 'pop' : ''}" style="animation-delay:1.35s">${win ? '<circle r="74" fill="#fdf46a" opacity=".45"/>' : ''}<g transform="scale(${SCALE[f.size]})">${drawFish(f)}</g><text class="nm" y="${-36 * SCALE[f.size] - 8}">${f.name}</text></g></g>`; }).join('');
+  const ok = new Set(FISH.filter(c => !out.has(c.region) && fits(c, k)).map(c => c.region + c.depth)); // darken what is ruled out
+  document.querySelectorAll('.fog').forEach(e => e.classList.toggle('on', !ok.has(e.dataset.b)));
+}
+let hold = ''; // the guess being played out
+function fits(c, k) { const T = target(); return shared(c, T) >= k && S.g.every(n => n === hold || shared(byName.get(n), c) === shared(byName.get(n), T)); }
+
+/* ---------- guesses by region ---------- */
+function drawGroups() {
+  const T = target(), box = $('caught'), gs = S.g.filter(n => n !== hold), out = ruledOut();
+  if (!gs.length && !out.size) { box.innerHTML = `<p class="how">Guess a fish and the cat sails to its home to cast. If the mystery fish lives there too, the boat stays. If not, it comes back to shore.</p>`; return; }
+  const m = new Map(); for (const n of gs) { const f = byName.get(n); (m.get(f.region) ?? m.set(f.region, []).get(f.region)).push(f); }
+  const hinted = [...out].filter(r => !m.has(r)).map(r => R[r].n);
+  box.innerHTML = '<h2 style="margin-bottom:12px">Your guesses by region</h2>' + (hinted.length ? `<p>Ruled out by hints: ${hinted.join(', ')}.</p>` : '') + '<div class="groups">' + [...m].sort((a, b) => (b[0] === T.region) - (a[0] === T.region)).map(([r, fs]) => {
+    const hit = r === T.region;
+    return `<section class="grp ${hit ? 'hit' : ''}"><h3>${R[r].n}</h3><p>${hit ? 'Right region' : 'Not from here'}</p>` +
+      fs.sort((x, y) => shared(y, T) - shared(x, T) || 'SMLH'.indexOf(x.size) - 'SMLH'.indexOf(y.size)).map(f => { const s = shared(f, T);
+        return `<div class="row">${fishSvg(f, 58)}<div><b>${f.name}</b><div class="tags"><span class="${s >= 2 ? 'y' : s === 1 ? 'n' : ''}">${DEPTH[f.depth]}</span><span class="${s >= 3 ? 'y' : s === 2 ? 'n' : ''}">${SIZE[f.size]}</span></div></div></div>`; }).join('') + '</section>';
+  }).join('') + '</div>';
+}
+
+/* ---------- result ---------- */
+const casts = () => `${used()} cast${used() === 1 ? '' : 's'}`;
+const facts = () => { const T = target(); return `<dl>${[['Size', SIZE[T.size]], ['Value', T.value ? '$' + T.value.toLocaleString('en-US') : 'Unknown'], ['Rarity', T.rarity || 'Unknown'], ['Region', R[T.region].n], ['Depth', DEPTH[T.depth]], ['Your casts', used()]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`; };
+const streaks = () => S.mode === 'daily' ? `<p class="stats"><span>Played ${stats.played}</span><span>Caught ${stats.won}</span><span>Streak ${stats.streak}</span><span>Best ${stats.best}</span></p>` : '';
+const acts = close => `<div class="acts"><button type="button" data-share>Copy result</button><button type="button" data-again>${S.mode === 'daily' ? 'Go free fishing' : 'New fish'}</button>${close ? '<button type="button" data-x>Close</button>' : '<button type="button" data-card>Show fish card</button>'}</div>`;
+function popup() {
+  if (!over() || $('win').open) return; const T = target(), won = S.over === 'won';
+  $('win').innerHTML = `<div class="shine"><svg viewBox="-76 -58 152 116" aria-hidden="true">${drawFish(T)}</svg></div><div class="wb"><p><b>${won ? 'You guessed correctly!' : 'This one got away. It was'}</b></p><h2>${T.name}</h2><p>${T.note}</p>${facts()}${S.hints ? `<p>${S.hints * HINT} of those casts went on hints.</p>` : ''}${nextUp()}${acts(true)}</div>`;
+  clock(); $('win').showModal(); if (won) Sound.win();
+}
+const nextUp = () => S.mode === 'daily' ? '<p class="next">Next daily fish in <b data-next></b></p>' : '';
+function drawEnd() {
+  const e = $('end'), T = target(); e.hidden = !over(); if (!over()) return;
+  e.innerHTML = `<svg viewBox="-68 -52 136 104" aria-hidden="true">${drawFish(T)}</svg><div><h2>${T.name}</h2><p><b>${S.over === 'won' ? `Caught in ${casts()}.` : 'This one got away.'}</b> ${T.note}</p>${streaks()}${nextUp()}${acts(false)}</div>`; clock();
+}
+document.addEventListener('click', async e => { const b = e.target.closest?.('[data-share],[data-again],[data-card]'); if (!b) return;
+  if ('card' in b.dataset) return popup();
+  if ('again' in b.dataset) { $('win').close(); return open('free', S.mode === 'free' || load('cgg2-free', {})?.over); }
+  const sq = S.log.map(x => typeof x === 'string' ? ['⬛', '🟨', '🟧', '🟥', '🐟'][shared(byName.get(x), target())] : '💡').join('');
+  try { await navigator.clipboard.writeText(`Cat Goes Guessing, ${S.mode === 'daily' ? 'daily fish' : 'free fishing'}\n${S.over === 'won' ? `Caught in ${casts()}` : 'It got away'} 🎣\n${sq}`); b.textContent = 'Copied'; } catch { b.textContent = "Couldn't copy"; }
+});
+function render(latest) {
+  const n = Math.max(0, MAX - used()), end = over();
+  $('left').textContent = end ? (end === 'won' ? 'Caught!' : 'It got away') : `${n} cast${n === 1 ? '' : 's'} left`;
+  $('mDaily').setAttribute('aria-pressed', mode === 'daily'); $('mFree').setAttribute('aria-pressed', mode === 'free');
+  for (const i of ['guess', 'cast', 'give']) $(i).disabled = !!S.over;
+  $('hint').disabled = !!S.over || !canHint();
+  drawMap(latest); drawGroups(); drawEnd();
+}
+function finish(how) {
+  S.over = how;
+  if (S.mode === 'daily' && stats.last !== S.day) {
+    stats.played++; if (how === 'won') { stats.won++; stats.streak = stats.last === S.day - 1 ? stats.streak + 1 : 1; stats.best = Math.max(stats.best, stats.streak); } else stats.streak = 0;
+    stats.last = S.day; save('cgg-stats', stats);
+  }
+}
+/* jump to the end of whatever the boat is doing */
+function settle() { run++; busy = false; left = false; hold = ''; seen = S.log.length; $('boatpos').classList.remove('moving'); $('map').classList.remove('casting'); mood(''); setBoat(home()); render(); }
+
+const NOPE = ['Not from around here!', 'Nope, wrong spot!', "It doesn't live here.", 'Nothing here. Hmm.'];
+async function guess(f) {
+  if (S.over) return;
+  if (busy) settle();
+  if (S.mode === 'daily' && S.day !== today()) { open('daily'); say('A new day, so there is a new mystery fish.'); return; }
+  if (S.g.includes(f.name)) { say(`You already tried ${f.name}.`); return; }
+  const T = target(), s = shared(f, T), had = known(), r = R[f.region], me = ++run;
+  S.g.push(f.name); S.log.push(f.name); hold = f.name; busy = true;
+  if (f === T) finish('won'); else if (used() >= MAX) finish('lost');
+  persist(); $('guess').value = ''; suggest(); render(); mood(''); bubble(''); say(`Sailing out to look for ${f.name}...`);
+  $('sea').scrollIntoView({ block: 'nearest' });
+  if (!await sail(r.fx, me)) return;
+  const m = $('map'); m.classList.remove('casting'); void m.getBoundingClientRect(); m.classList.add('casting'); Sound.cast();
+  drawMap(f); setTimeout(() => { if (me === run) focusOn((r.x[0] + r.x[1]) / 2); }, 300);
+  await wait(1900); if (me !== run) return;
+  seen = S.log.length; hold = ''; render(); // now the cat reacts
+  const last = S.over === 'lost' ? ` Out of casts. It was ${T.name}.` : '';
+  if (f === T) { mood('joy'); bubble('We got it!'); say(`It's ${f.name}! You caught it.`); }
+  else if (s) { mood('joy'); Sound.yes(); bubble(['', 'Right region, wrong depth!', 'Right depth, wrong size!', 'So close! Same size too.'][s]); say((had ? '' : `The fish lives in this region: ${r.n}. `) + ['', 'It lives at a different depth.', `The depth is right, but it isn't ${SIZE[f.size].toLowerCase()}.`, 'Same region, depth and size. Just a different fish.'][s] + last); }
+  else { mood('sad'); Sound.nope(); bubble(NOPE[S.g.length % NOPE.length]); say(`The mystery fish isn't from ${r.n}.${last}`); }
+  await wait(1500); if (me !== run) return;
+  if (S.over) { busy = false; if (S.over === 'lost') focusOn(node(T, 1)[0]); popup(); return; }
+  if (!s) { if (!await sail(home(), me, true)) return; mood(''); bubble(had ? 'Back to our spot.' : 'Where to next?'); }
+  busy = false;
+}
+const wrongLeft = () => { const o = ruledOut(); return Object.keys(R).filter(r => r !== target().region && !o.has(r)); };
+const canHint = () => MAX - used() > HINT && (known() ? known() < 3 : wrongLeft().length > 1);
+
+/* ---------- input ---------- */
+let opts = [], sel = 0;
+function suggest() {
+  const v = norm($('guess').value), rank = f => norm(f.name).startsWith(v) ? 0 : 1;
+  opts = v ? FISH.filter(f => norm(f.name).includes(v) && !S.g.includes(f.name)).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).slice(0, 8) : []; sel = 0; showOpts();
+}
+function showOpts() {
+  $('list').innerHTML = opts.map((f, i) => `<li role="option" id="o${i}" aria-selected="${i === sel}">${fishSvg(f, 46)}<span>${f.name}</span></li>`).join('');
+  $('guess').setAttribute('aria-expanded', !!opts.length); opts.length ? $('guess').setAttribute('aria-activedescendant', 'o' + sel) : $('guess').removeAttribute('aria-activedescendant');
+  $('o' + sel)?.scrollIntoView({ block: 'nearest' });
+}
+$('guess').addEventListener('input', suggest);
+$('guess').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && opts.length) { e.preventDefault(); sel = (sel + 1) % opts.length; showOpts(); }
+  if (e.key === 'ArrowUp' && opts.length) { e.preventDefault(); sel = (sel + opts.length - 1) % opts.length; showOpts(); }
+  if (e.key === 'Escape') { opts = []; showOpts(); }
+});
+$('list').addEventListener('pointerdown', e => e.preventDefault());
+$('list').addEventListener('click', e => { const li = e.target.closest('li'); if (li) guess(opts[+li.id.slice(1)]); });
+$('guess').addEventListener('blur', () => { $('list').innerHTML = ''; $('guess').setAttribute('aria-expanded', 'false'); });
+$('guess').addEventListener('focus', suggest);
+$('f').addEventListener('submit', e => { e.preventDefault(); const v = norm($('guess').value);
+  const f = opts[sel] ?? FISH.find(x => norm(x.name) === v);
+  f ? guess(f) : say(v ? "That fish isn't in the log. Pick one from the list." : 'Type a fish first, or pick one from the fish log.'); });
+$('hint').onclick = () => {
+  if (busy) settle(); if (S.over || !canHint()) return; const T = target(), k = known();
+  if (!k) { const w = wrongLeft(); for (let i = w.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [w[i], w[j]] = [w[j], w[i]]; } S.log.push({ out: w.slice(0, Math.floor(w.length / 2)) }); }
+  else S.log.push({ lv: 1 });
+  S.hints++; seen = S.log.length; persist(); render(); mood('');
+  const n = known(), t = !k ? 'I crossed some places off.' : n === 2 ? `Try this depth: ${DEPTH[T.depth].toLowerCase()}.` : `It's a ${SIZE[T.size].toLowerCase()} fish.`;
+  bubble(t); say('Hint: ' + (!k ? 'the regions that went dark are ruled out.' : n === 2 ? `the depth is "${DEPTH[T.depth]}".` : `it is a ${SIZE[T.size].toLowerCase()} fish.`)); focusOn(boatX + 60);
+};
+let sure = 0;
+$('give').onclick = () => { if (!sure) { $('give').textContent = 'Sure? Give up'; sure = setTimeout(() => { sure = 0; $('give').textContent = 'Give up'; }, 3000); return; }
+  clearTimeout(sure); sure = 0; $('give').textContent = 'Give up'; settle(); finish('lost'); persist(); render(); say(`It was ${target().name}.`); focusOn(node(target(), 1)[0]); setTimeout(popup, 900); };
+$('mDaily').onclick = () => open('daily'); $('mFree').onclick = () => open('free');
+$('zoom').onclick = () => { const on = $('stage').classList.toggle('whole'); $('zoom').textContent = on ? 'Zoom in' : 'Whole ocean'; $('zoom').setAttribute('aria-pressed', on); if (!on) focusOn(boatX, false); };
+$('openHow').onclick = () => $('how').showModal();
+$('openLog').onclick = () => {
+  $('logb').innerHTML = '<p>All ' + FISH.length + ' fish, by region. Pick one to guess it.</p>' + Object.entries(R).map(([k, r]) => `<h3>${r.n}</h3><div class="fishes">` + FISH.filter(f => f.region === k).map(f => `<button type="button" data-n="${f.name}" class="${S.g.includes(f.name) ? 'used' : ''}" ${S.over || S.g.includes(f.name) ? 'disabled' : ''}>${fishSvg(f, 46)}<span>${f.name}<br><small>${SIZE[f.size]}</small></span></button>`).join('') + '</div>').join('');
+  $('log').showModal(); };
+$('logb').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { $('log').close(); guess(byName.get(b.dataset.n)); } });
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.matches('[data-x]')) d.close(); }));
+{ let x0 = null, l0; const s = $('sea'); // drag to pan with a mouse; touch scrolls natively
+  s.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { x0 = e.clientX; l0 = s.scrollLeft; s.classList.add('drag'); } });
+  addEventListener('pointermove', e => { if (x0 !== null) s.scrollLeft = l0 - (e.clientX - x0); });
+  addEventListener('pointerup', () => { x0 = null; s.classList.remove('drag'); }); }
+$('sound').onclick = () => { Sound.set(!Sound.on); label(); };
+const label = () => { $('sound').textContent = Sound.on ? 'Music on' : 'Music off'; $('sound').setAttribute('aria-pressed', Sound.on); };
+label();
+open(mode === 'free' ? 'free' : 'daily');
+clock(); setInterval(clock, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) clock(); });
+}
+</script>
+</body></html>
